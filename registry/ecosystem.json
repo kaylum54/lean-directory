@@ -1196,5 +1196,47 @@
       "status": "indexed-external",
       "note": "Metadata and lean-toolchain read from the GitHub repository. The root package builds the hook (Examples/TransferHook.lean); the 1,542 Solanalib proof declarations are in verification/solanalib, a separate Lake project with path dependencies that this listing's build does not cover. Compiled bytes against source are tested, not proven. Fork of aeyakovenko/lean-svm, rebased onto its main at d27a8bf; no third-party audit."
     }
+  },
+  {
+    "slug": "stake-bunker",
+    "packageName": "smol-hu/stake-bunker",
+    "version": "4e44fb2329654a3661d363543300993484d6efaf",
+    "tier": "ecosystem",
+    "category": "vault",
+    "summary": "toly's bunker mode for Solana stake: a 2-of-3 Falcon-512 lockup custodian written in Lean 4 with lean-svm, live on devnet, with kernel-checked proofs about its model and real handlers. Unaudited.",
+    "license": "MIT",
+    "repository": {
+      "url": "https://github.com/smol-hu/stake-bunker",
+      "owner": "smol-hu",
+      "repo": "stake-bunker",
+      "defaultBranch": "main"
+    },
+    "github": {
+      "stars": 0,
+      "language": "Rust",
+      "pushedAt": "2026-12-08T09:11:09Z",
+      "indexedAt": "2026-12-09T00:00:00Z"
+    },
+    "lean": {
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "rootModule": "LeanBunker",
+      "requiresMathlib": false
+    },
+    "solana": {
+      "programs": [
+        "Stake",
+        "sBPF",
+        "Falcon-512 verifier (CPI)"
+      ],
+      "useCase": "Study a lean-svm program that holds the lockup custodian of native stake accounts: approval quorum, nonce and verifier-CPI theorems, and a reproducible --certify build matching the devnet deployment."
+    },
+    "install": {
+      "cli": "git clone https://github.com/smol-hu/stake-bunker.git && cd stake-bunker && git checkout 4e44fb2329654a3661d363543300993484d6efaf && cd lean && lake build",
+      "lakeRequire": "[[require]]\nname = \"lean-bunker\"\ngit = \"https://github.com/smol-hu/stake-bunker\"\nsubDir = \"lean\"\nrev = \"4e44fb2329654a3661d363543300993484d6efaf\""
+    },
+    "verification": {
+      "status": "indexed-external",
+      "note": "Pinned to 4e44fb2. The Lean package is in lean/. 49 headline theorems, no sorry, axioms within propext/Classical.choice/Quot.sound. Proofs cover a model and specific handler properties under stated assumptions (docs/LEAN.md); no end-to-end proof. Falcon verification is a Rust program called by CPI."
+    }
   }
 ]
