@@ -1328,7 +1328,7 @@
     "version": "10404612ba972df13ca4c2b0674294e72c054df9",
     "tier": "ecosystem",
     "category": "cryptography",
-    "summary": "Solana shielded pool in Lean 4 (lsk + lean-svm fork with BLS12-381 syscalls). Vault: V1–V3 and bytecode refinement proven. Pool: P1–P4 proven on the model and, through a proven program refinement, for every history of successful runs; pool.so not proven. Unaudited, test only.",
+    "summary": "Solana shielded pool in Lean 4 (lsk + lean-svm fork with BLS12-381 syscalls). Vault and its bytecode proven. Pool: P1–P4 proven on the model and for every history of program runs; pool.so not proven. Unaudited, test only.",
     "license": "Apache-2.0",
     "repository": {
       "url": "https://github.com/wali-hu/lean-shielded-pool",
