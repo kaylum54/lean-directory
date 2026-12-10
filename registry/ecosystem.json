@@ -1325,7 +1325,7 @@
   {
     "slug": "lean-shielded-pool",
     "packageName": "wali-hu/lean-shielded-pool",
-    "version": "10404612ba972df13ca4c2b0674294e72c054df9",
+    "version": "e5773aa6c3dff3dd58a8884080b4fb8fecef443c",
     "tier": "ecosystem",
     "category": "cryptography",
     "summary": "Solana shielded pool in Lean 4 (lsk + lean-svm fork with BLS12-381 syscalls). Vault and its bytecode proven. Pool: P1–P4 proven on the model and for every history of program runs; pool.so not proven. Unaudited, test only.",
@@ -1339,7 +1339,7 @@
     "github": {
       "stars": 0,
       "language": "Lean",
-      "pushedAt": "2026-12-10T07:44:04Z",
+      "pushedAt": "2026-12-10T15:25:58Z",
       "indexedAt": "2026-12-10T00:00:00Z"
     },
     "lean": {
@@ -1356,12 +1356,12 @@
       "useCase": "Study a lean-svm program proven against its model: a lamport vault with a bytecode refinement proof, and a shielded pool whose handlers are proven to refine the model (nullifier once, solvency, proof binding, backing deposits), with a Groth16 verifier over the BLS12-381 syscalls."
     },
     "install": {
-      "cli": "git clone https://github.com/wali-hu/lean-shielded-pool.git && cd lean-shielded-pool && git checkout 10404612ba972df13ca4c2b0674294e72c054df9 && lake build",
-      "lakeRequire": "[[require]]\nname = \"lean-shielded-pool\"\ngit = \"https://github.com/wali-hu/lean-shielded-pool\"\nrev = \"10404612ba972df13ca4c2b0674294e72c054df9\""
+      "cli": "git clone https://github.com/wali-hu/lean-shielded-pool.git && cd lean-shielded-pool && git checkout e5773aa6c3dff3dd58a8884080b4fb8fecef443c && lake build",
+      "lakeRequire": "[[require]]\nname = \"lean-shielded-pool\"\ngit = \"https://github.com/wali-hu/lean-shielded-pool\"\nrev = \"e5773aa6c3dff3dd58a8884080b4fb8fecef443c\""
     },
     "verification": {
       "status": "indexed-external",
-      "note": "Pinned to 1040461 (tag v0.2.0). No sorry; all 1,225 theorem declarations in the package's modules within propext/Classical.choice/Quot.sound (no native_decide, no custom axiom); scripts/check-axioms.sh checks the 40 headline results. Vault: V1–V3 on the real handlers; the bytecode refinement (Spec.Auto.vault_refines, lsk's sBPF model, tested not proven against Agave) is built by `lake build Proof.vault`, not a default target. Pool: P1–P4 on the model under stated crypto assumptions (A1/A2 as hypotheses; not post-quantum); the program refinement R is proven for both handlers, so P1–P4 hold for every history of successful program runs under stated layout, System Transfer and ownership assumptions; the entrypoint's routing and the verifier routine's frame are proven, its answer is tested. The compiled pool.so is not proven to refine its source (lsk's check did not finish on 5 GB and its sBPF model lacks the curve syscalls). The Groth16 circuit and the curve-syscall model of the lean-svm fork are tested, not proven. Unaudited; insecure demo trusted setup."
+      "note": "Pinned to e5773aa (tag v0.2.1). No sorry; every theorem declaration in the package's modules within propext/Classical.choice/Quot.sound (no native_decide, no custom axiom; lean.directory's policy-2 scan of the full build: 1,235 theorems, none other); the pinned lean-svm fork (d2b2680) has no bv_decide; scripts/check-axioms.sh checks the 40 headline results. Vault: V1–V3 on the real handlers; the bytecode refinement (Spec.Auto.vault_refines, lsk's sBPF model, tested not proven against Agave) is built by `lake build Proof.vault`, not a default target. Pool: P1–P4 on the model under stated crypto assumptions (A1/A2 as hypotheses; not post-quantum); the program refinement R is proven for both handlers, so P1–P4 hold for every history of successful program runs under stated layout, System Transfer and ownership assumptions; the entrypoint's routing and the verifier routine's frame are proven, its answer is tested. The compiled pool.so is not proven to refine its source (lsk's check did not finish on 5 GB and its sBPF model lacks the curve syscalls). The Groth16 circuit and the curve-syscall model of the lean-svm fork are tested, not proven. Unaudited; insecure demo trusted setup."
     }
   }
 ]
