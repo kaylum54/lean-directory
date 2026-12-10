@@ -18,10 +18,15 @@ import { readJsonLimited } from './body-limit.mjs';
 import { handleMintRequest, mintCacheKey } from './mint-route.mjs';
 import { handleProgramsRequest, programCacheKey } from './programs.mjs';
 import { getStatus } from './status.mjs';
-import { createUpstreamBudget } from './upstream-budget.mjs';
+import { renderToolPage } from './tool-page.mjs';
+import { renderStatementsPage, STATEMENTS } from './statements-page.mjs';
+import { renderProgramsPage } from './programs-page.mjs';
+import { createUpstreamBudget, RETRY_AFTER_SECONDS } from './upstream-budget.mjs';
+import { verifyProgram, verifyInputError, isComplete, formatReport, UpstreamError } from '../../../registry/verify.mjs';
 
-// One upstream budget per isolate, shared by /v1/mint, /api/inspect, /v1/programs and /mcp.
+// One upstream budget per isolate, shared by /v1/mint, /api/inspect, /v1/programs, /v1/verify, /mcp and /programs.
 let isolateBudget = null;
+export const upstreamBudget = () => (isolateBudget ??= createUpstreamBudget());
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -39,10 +44,19 @@ function json(data, status = 200) {
 /** Paths the Worker answers itself; everything else is a static asset. dev-server.mjs uses the same test. */
 export const isApiPath = (p) => p === '/mcp' || p === '/v1' || p.startsWith('/v1/') || p.startsWith('/api/');
 
-/** Requests that cost an upstream call or a parse: every POST, plus live mint and program lookups. Badges stay open (GitHub fetches them from a few shared IPs). */
+/** Requests that cost an upstream call or a parse: every POST, plus live mint and program lookups (badges included; see isCachedBadge). */
 export const isRateLimited = (method, p) =>
-  method === 'POST' || p.startsWith('/v1/mint/') || p === '/api/inspect' ||
-  (p.startsWith('/v1/programs/') && !p.endsWith('/badge.svg'));
+  method === 'POST' || p.startsWith('/v1/mint/') || p === '/api/inspect' || p.startsWith('/v1/verify/') || p.startsWith('/v1/programs/');
+
+/** A badge whose program status is already in the edge cache stays free: GitHub fetches badges from a few shared IPs. A miss calls OtterSec and RPC, so it counts. */
+async function isCachedBadge(url, env) {
+  const m = url.pathname.match(/^\/v1\/programs\/([^/]+)\/badge\.svg$/);
+  const cache = globalThis.caches?.default;
+  if (!m || !cache) return false;
+  let id;
+  try { id = decodeURIComponent(m[1]); } catch { return false; }
+  return Boolean(await cache.match(new Request(programCacheKey(env.SOLANA_CLUSTER || 'mainnet-beta', id))));
+}
 
 const DEMO_POST_ROUTES = {
   '/api/vault-check': (body) =>
@@ -96,14 +110,66 @@ export function buildPackagesPayload() {
   };
 }
 
+const VERIFY_TTL = 600;
+
+/**
+ * GET /v1/verify/:programId: the shared verifyProgram report, edge-cached only when every read answered.
+ * ?format=text gives formatReport's text (what lean-solana verify prints) as text/plain; errors stay JSON.
+ */
+async function handleVerify(rawId, cluster, env, upstream, now, format) {
+  let programId;
+  try { programId = decodeURIComponent(rawId); } catch { programId = ''; }
+  const bad = verifyInputError({ programId, cluster });
+  if (bad) return json({ ok: false, error: bad }, 400);
+  const key = new Request(`https://verify.cache/v1/${cluster}/${encodeURIComponent(programId)}`);
+  const hit = upstream.cache && (await upstream.cache.match(key));
+  const nowMs = () => (now ? now() : new Date()).getTime();
+  const send = (report) => {
+    if (format !== 'text') return json(report);
+    return new Response(formatReport(report), { headers: { ...JSON_HEADERS, 'content-type': 'text/plain; charset=utf-8' } });
+  };
+  const cached = (body, age = 0) => {
+    const res = send(body);
+    res.headers.set('cache-control', `public, max-age=${VERIFY_TTL}`);
+    res.headers.set('age', String(Math.min(VERIFY_TTL, age)));
+    return res;
+  };
+  if (hit) {
+    // A hit keeps its age, from the cache's Age or the Date stored with it, so it never gets a fresh 600 s.
+    const age = Math.max(Number(hit.headers.get('age')) || 0, Math.floor((nowMs() - Date.parse(hit.headers.get('date'))) / 1000) || 0);
+    return cached(await hit.json(), age);
+  }
+  // The configured RPC and provider serve the configured cluster; any other cluster uses the public endpoints.
+  const home = cluster === (env.SOLANA_CLUSTER || 'mainnet-beta');
+  let report;
+  try {
+    report = await verifyProgram({
+      programId, cluster, fetchImpl: upstream.fetchImpl, now,
+      rpcUrl: home ? env.SOLANA_RPC_URL : undefined,
+      providerUrl: home ? env.OTTERSEC_VERIFY_API_URL : undefined,
+    });
+  } catch (err) {
+    // Fixed strings only: upstream messages never carry the RPC URL, but an unexpected error might.
+    const res = json({ ok: false, errorCode: 'UPSTREAM_UNAVAILABLE', error: `The chain could not be read just now. Retry in ${RETRY_AFTER_SECONDS} seconds.`, reason: err instanceof UpstreamError ? err.message : 'upstream request failed' }, 503);
+    res.headers.set('retry-after', String(RETRY_AFTER_SECONDS)); // json() is already no-store
+    return res;
+  }
+  if (!isComplete(report)) return send(report);
+  if (upstream.cache) await upstream.cache.put(key, new Response(JSON.stringify(report), { headers: { 'cache-control': `max-age=${VERIFY_TTL}`, date: new Date(nowMs()).toUTCString() } }));
+  return cached(report);
+}
+
 export async function handleApiRequest(request, env = {}, opts = {}) {
   const url = new URL(request.url);
   const path = url.pathname;
   const upstream = {
-    fetchImpl: opts.fetchImpl ?? (isolateBudget ??= createUpstreamBudget()),
+    fetchImpl: opts.fetchImpl ?? upstreamBudget(),
     cache: opts.cache ?? globalThis.caches?.default ?? null,
     entries: PROGRAMS_INDEX.entries,
   };
+
+  // One check for every route: a path whose percent-encoding does not decode is the client's error.
+  try { decodeURIComponent(path); } catch { return json({ ok: false, error: 'The path has malformed percent-encoding.' }, 400); }
 
   // Before the generic OPTIONS answer: the MCP preflight must allow the protocol header.
   if (path === '/mcp') {
@@ -120,6 +186,12 @@ export async function handleApiRequest(request, env = {}, opts = {}) {
 
   const programsRes = await handleProgramsRequest(request, env, upstream);
   if (programsRes) return programsRes;
+
+  const verifyMatch = path.match(/^\/v1\/verify\/([^/]+)\/?$/);
+  if (verifyMatch) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return json({ ok: false, error: 'Method not allowed' }, 405);
+    return handleVerify(verifyMatch[1], url.searchParams.get('cluster') || 'mainnet-beta', env, upstream, opts.now, url.searchParams.get('format'));
+  }
 
   // Not rate limited: at most one source read per RAW_CACHE_MS per cache, the rest is arithmetic.
   // no-store: every answer is evaluated against the clock, so no copy may outlive it.
@@ -154,6 +226,10 @@ export async function handleApiRequest(request, env = {}, opts = {}) {
       endpoints: REGISTRY.endpoints,
       templates: VALID_TEMPLATES,
     });
+  }
+
+  if (path === '/v1/statements' && request.method === 'GET') {
+    return json({ ok: true, ...STATEMENTS });
   }
 
   if (path === '/v1/schema' && request.method === 'GET') {
@@ -266,8 +342,22 @@ export default {
 };
 
 async function dispatch(request, env, url) {
+  if (/^\/statements\/?$/.test(url.pathname) && request.method === 'GET') return renderStatementsPage();
+  if (/^\/programs\/?$/.test(url.pathname) && request.method === 'GET') return renderProgramsPage(env, { fetchImpl: upstreamBudget() });
+  const page = url.pathname.match(/^\/tools\/([a-z0-9-]+)\/?$/);
+  if (page && request.method === 'GET') {
+    const res = renderToolPage(page[1]);
+    if (res) return res;
+  }
+  // A /v1/tools/:slug link opened in a browser (e.g. from a post) goes to the page; ?format=json keeps the JSON.
+  const apiTool = url.pathname.match(/^\/v1\/tools\/([a-z0-9-]+)$/);
+  const card = /Twitterbot|facebookexternalhit|Slackbot|Discordbot|TelegramBot|LinkedInBot/.test(request.headers.get('user-agent') ?? '');
+  if (apiTool && request.method === 'GET' && (request.headers.get('sec-fetch-dest') === 'document' || card) &&
+      !url.searchParams.has('format') && REGISTRY.tools.some((t) => t.slug === apiTool[1])) {
+    return Response.redirect(`${url.origin}/tools/${apiTool[1]}`, 302);
+  }
   if (isApiPath(url.pathname)) {
-    if (env.RATE_LIMITER && isRateLimited(request.method, url.pathname)) {
+    if (env.RATE_LIMITER && isRateLimited(request.method, url.pathname) && !(await isCachedBadge(url, env))) {
       const key = request.headers.get('cf-connecting-ip') ?? 'unknown';
       const { success } = await env.RATE_LIMITER.limit({ key });
       if (!success) {

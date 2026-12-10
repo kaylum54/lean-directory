@@ -84,7 +84,7 @@ command = "npx"
 args = ["-y", "lean-solana", "mcp"]
 ```
 
-For stdio, set `SOLANA_RPC_URL` in the server's environment to use your own RPC for `check_mint` and `check_program`. Without it they use the public mainnet endpoint. The other six tools work offline.
+For stdio, set `SOLANA_RPC_URL` in the server's environment to use your own RPC for `check_mint`, `check_program` and `verify_program`. Without it they use the public mainnet endpoint. `verify_program` uses `SOLANA_RPC_URL` and `OTTERSEC_VERIFY_API_URL` only for the cluster named by `SOLANA_CLUSTER` (default mainnet-beta); another `cluster` uses that cluster's public endpoints. The other six tools work offline.
 
 ## Tools
 
@@ -99,9 +99,29 @@ Every tool description ends with its trust limit, so an agent sees it before cal
 | `diff_tool` | Releases between `from` and `to`, breaking flags, migration notes | Reads manifest changelogs; unindexed commits are not inspected. |
 | `check_mint` | Live mint facts, Token-2022 extension scan, fee config status and flags. No overall pass or fail | Trusts the RPC node at the reported slot; a JS mirror computes the facts. The kernel checked the MintProof predicates on modeled layouts, not this mint, unless you compile the `includeLean` certificate. |
 | `check_program` | Program status (same body as `GET /v1/programs/:programId`) | Trusts the RPC node's ProgramData and OtterSec's build service. Only a CI-reproduced attestation that matches the live deployment raises the status. |
+| `verify_program` | The `lean-solana verify <programId>` report (same body as `GET /v1/verify/:programId`): deployed bytes and both hashes, who can change them, OtterSec and registry build matches, recorded facts by level, and what is not checked. Any program ID, `cluster` mainnet-beta or devnet. See [`verify_program`](#verify_program) | Trusts the RPC node for chain data. Nothing in it is a safety claim. |
 | `check_transaction` | Firewall verdict `no_top_level_violation` or `block`, per-instruction flags, violations | Top-level instructions only; CPI inner instructions are not simulated. Lookup tables are never fetched over RPC on any transport; pass them in `addressLookupTables`. |
 
 Results carry `structuredContent` and two text blocks: a one-paragraph summary, then the same structured result serialized as JSON, so clients that read only text (protocol versions before `2025-06-18`) still get every field, including `init_project` file contents. A tool that ran but failed (unknown slug, RPC down, a transaction that does not decode) answers with `isError: true`. A firewall `block` verdict is a successful check, not an error. An unknown tool, arguments that break the input schema (unknown or inherited property names such as `__proto__` included) or malformed `initialize` params answer with JSON-RPC error `-32602`; a malformed message envelope answers with `-32600`.
+
+### `verify_program`
+
+It reads the program account over RPC, then its ProgramData or code bytes in slices, hashed by the server. It asks OtterSec's verified-build API for the program's status, reads the Otter Verify build record, and adds what Lean Directory's registry records about the program. Each recorded fact has one of four levels:
+
+- `proved about deployed bytes`: a Lean proof about the bytes deployed at this address.
+- `proved about a model`: a Lean proof about a model of the program. It says nothing directly about the deployed bytes.
+- `tested against the deployed program`: the model and the deployed program gave the same results on the cases listed.
+- `open`: a statement still to be proved.
+
+Facts pinned to other bytes are marked stale, and facts whose bytes were not read have their binding marked unknown. Statement facts keep the instructions they cover in `instructions`. It does not check that the program is safe or does what its authors say, or that the RPC node answered honestly.
+
+Example, `{"programId": "Stake11111111111111111111111111111111111111"}` on 9 Dec 2026 with the public mainnet RPC. The summary text block was:
+
+```text
+Program Stake11111111111111111111111111111111111111 on mainnet-beta: Not by a key. Can be replaced by a feature-gate activation that validators adopt. Migrated from a builtin to Core BPF (agave CORE_BPF_PROGRAMS). elfSha256 3d2d39c596ce8be2d47816b4ee5db9fc759d80fde54b08c930ad0b6daed64c2c. 12 machine-checked fact(s) (1 proved about deployed bytes, 2 tested against the deployed program, 9 proved about a model), 16 open; not checked: Whether the program is safe or does what its authors say. A matching hash and a removed upgrade authority are facts about the bytes, not a safety claim.
+```
+
+`structuredContent` is the full report, with `builds.registry.match: true` for this program.
 
 ## Limits
 
@@ -109,7 +129,7 @@ Results carry `structuredContent` and two text blocks: a one-paragraph summary, 
 - Inputs: every string and array in every schema has a maximum length; unknown fields are rejected. `check_transaction` applies the `@leansvm/agent-guard` firewall limits (2,048-byte transaction, 16 lookup tables of up to 256 addresses, 16 tracked accounts, 64 allowed programs).
 - HTTP: an unsupported `MCP-Protocol-Version` header gets `400`; a missing one is treated as `2025-03-26`. A browser `Origin` other than `https://lean.directory`, `http://localhost[:port]` or `http://127.0.0.1[:port]` gets `403`; requests with no `Origin` (CLI and agent clients) are allowed. `GET` gets `405`.
 - Batches: JSON-RPC batches exist only in protocol `2025-03-26` (`2024-11-05` never had them and `2025-06-18` removed them). Over HTTP a batch of up to 16 messages is accepted when the `MCP-Protocol-Version` header is `2025-03-26` or absent; over stdio, only after `initialize` negotiated `2025-03-26`. Otherwise, or if the batch contains `initialize`, the answer is `-32600`.
-- Hosted `check_mint` and `check_program` share the site's edge cache and upstream call budget with `/v1/mint` and `/v1/programs`, so they can answer with a retry-later error under load.
+- Hosted `check_mint` and `check_program` share the site's edge cache and upstream call budget with `/v1/mint` and `/v1/programs`, and hosted `verify_program` shares that budget with `/v1/verify`, so they can answer with a retry-later error under load.
 - The configured RPC URL never appears in any tool output.
 
 ## Library use

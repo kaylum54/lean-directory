@@ -8,6 +8,7 @@ import { boundedReader, validateDataDir } from '../registry/program-ci.mjs';
 import { programEntry } from '../registry/program-schema.mjs';
 import { checkEcosystem } from '../registry/ecosystem-check.mjs';
 import { VALID_TEMPLATES } from '../registry/templates.mjs';
+import { audit, AUDIT_POLICY, subjectError, TOOLCHAIN, TRUSTED_DEPS } from './audit-listing.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const MANIFESTS_DIR = join(ROOT, 'registry', 'manifests');
@@ -33,6 +34,14 @@ export function assertStandardAxioms(axioms, where) {
   const forbidden = [...axioms].filter((a) => !ALLOWED_STANDARD_AXIOMS.has(a));
   if (forbidden.length > 0) throw new Error(`FORBIDDEN axioms in ${where}: ${forbidden.join(', ')}`);
 }
+
+// sorry and its equivalents: admit, native_decide (trusts the compiler), and skipping the kernel check, which
+// #print axioms cannot see. Matched on comment-stripped source.
+export const FORBIDDEN_TOKEN = /\b(sorry|admit|native_decide|debug\.skipKernelTC)\b/;
+
+// A public theorem or lemma, attributes and modifiers included (`@[simp] protected theorem`). `private` ones are
+// skipped: #print axioms cannot name them from another file; leanchecker and FORBIDDEN_TOKEN still cover them.
+export const THEOREM_DECL = /^\s*(?:@\[[^\]]*\]\s*)?(?:(?:protected|noncomputable|nonrec)\s+)*(?:theorem|lemma)\s+([A-Za-z0-9_'.]+)/;
 
 /** Parse `#print axioms` output into { perTheorem, allAxioms }. */
 export function parseAxiomOutput(stdout) {
@@ -94,8 +103,7 @@ function extractTheoremsWithNamespaces(src) {
       }
       continue;
     }
-    // Only public top-level theorem/lemma declarations (skip `private theorem`)
-    const thMatch = rawLine.match(/^\s*(?:theorem|lemma)\s+([A-Za-z0-9_'.]+)/);
+    const thMatch = rawLine.match(THEOREM_DECL);
     if (thMatch) {
       const name = thMatch[1];
       const fqn = nsStack.length > 0 ? `${nsStack.join('.')}.${name}` : name;
@@ -136,7 +144,7 @@ function inspectKernelAxioms(pkgDir, rootModule, fqns) {
   };
 }
 
-function verifyPackage(manifest) {
+export function verifyPackage(manifest) {
   const pkgDir = resolve(ROOT, manifest.repository.path);
   const leanFiles = walkLean(pkgDir);
   if (leanFiles.length === 0) {
@@ -151,8 +159,9 @@ function verifyPackage(manifest) {
     const src = raw.toString('utf8');
     const clean = stripLeanComments(src);
 
-    if (/\bsorry\b/.test(clean)) {
-      throw new Error(`FORBIDDEN 'sorry' found in ${absFile}`);
+    const forbidden = clean.match(FORBIDDEN_TOKEN);
+    if (forbidden) {
+      throw new Error(`FORBIDDEN '${forbidden[1]}' found in ${absFile}`);
     }
     if (/^\s*(?:private\s+|protected\s+)?axiom\b/m.test(clean)) {
       throw new Error(`FORBIDDEN custom 'axiom' found in ${absFile}`);
@@ -195,6 +204,17 @@ function verifyPackage(manifest) {
     throw new Error(`lake build failed for ${manifest.slug}:\n${buildRes.stderr || buildRes.stdout}`);
   }
 
+  // The declaration policy listings get (audit-listing.mjs): every declaration's axioms, [init] code refused except
+  // attribute setup, then leanchecker replays each module, since #print axioms trusts what the elaborator added
+  // (debug.skipKernelTC fools it). The source scan above stays as a second check, not as the declaration inventory.
+  // It imports with initializers off, so it runs before the plain import below, which would run them.
+  const decl = audit(pkgDir);
+  if (!decl.replay.ok) throw new Error(`Kernel replay (leanchecker) failed for ${manifest.slug} on ${decl.replay.failedModule} (exit ${decl.replay.exitCode}):\n${decl.replay.log}`);
+  if (!decl.ok) {
+    const why = [...decl.bad.map((b) => `${b.theorem} uses ${b.axiom}`), ...decl.init.map((d) => `${d} is [init] code`), ...decl.dup.map((d) => `${d} is in two folders`), ...decl.unresolved.map((d) => `${d} is not from this build`)];
+    throw new Error(`Declaration audit failed for ${manifest.slug}:\n${why.join('\n')}`);
+  }
+
   // Run real `#print axioms` audit across every public theorem in this package
   const axiomAudit = inspectKernelAxioms(
     pkgDir,
@@ -228,6 +248,7 @@ function verifyPackage(manifest) {
       leanFileCount: fileRecords.length,
       theoremCount: allTheorems.length,
       checkedTheoremCount: axiomAudit.checkedCount,
+      auditPolicy: AUDIT_POLICY,
       sorryCount: 0,
       customAxiomCount: 0,
       axioms: axiomAudit.axioms,
@@ -248,6 +269,40 @@ export function buildProgramsIndex(root = ROOT) {
     programEntry(reader.json(`${id}.json`), records.has(`${id}.json`) ? reader.json(`records/${id}.json`) : null)
   );
   return { apiVersion: 'v1', submittedPrograms: entries.length, attestedPrograms: entries.filter((e) => e.record).length, entries };
+}
+
+/**
+ * A kernel-check receipt's shape, or null when it is sound. run is null (checked locally, no public CI run)
+ * or a lean-directory Actions run URL; when the receipt names a runId, the URL must end with it. A record made
+ * under an audit policy (2 on) also names the ref it checked, the digest of the checked .olean files and the
+ * trusted packages with their revs, and must be for `listing`'s repository and folder. CI checks that such a
+ * record matches its run (audit-listing.mjs verify-receipts); this check is offline.
+ */
+export function kernelCheckError(kc, listing) {
+  if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(kc.commit) || !Number.isInteger(kc.theorems) || typeof kc.ok !== 'boolean') return 'needs a full commit, theorems and ok';
+  if (kc.policy !== undefined) {
+    if (!Number.isInteger(kc.policy) || kc.policy < 2 || kc.policy > AUDIT_POLICY) return `policy must be 2 to ${AUDIT_POLICY}`;
+    if (!/^[0-9a-f]{64}$/.test(kc.digest ?? '')) return 'needs the digest of the checked artifacts';
+    if (!Array.isArray(kc.exempt) || !kc.exempt.every((e) => Object.hasOwn(TRUSTED_DEPS, e?.name) && /^[0-9a-f]{40}$/.test(e.rev ?? ''))) return 'exempt must list allowlisted packages with exact revs';
+    if (!TOOLCHAIN.test(kc.toolchain ?? '')) return 'needs the toolchain it checked with (leanprover/lean4:v...)';
+    if (typeof kc.ref !== 'string') return 'needs the ref it checked';
+    const wrong = listing ? subjectError(kc, listing) : 'needs its listing';
+    if (wrong) return wrong;
+  }
+  if (kc.run === null) return null;
+  const m = typeof kc.run === 'string' && kc.run.match(/^https:\/\/github\.com\/kaylum54\/lean-directory\/actions\/runs\/(\d+)$/);
+  if (!m) return 'run must be null or https://github.com/kaylum54/lean-directory/actions/runs/<id>';
+  if (kc.runId !== undefined && String(kc.runId) !== m[1]) return `run ${m[1]} does not match runId ${kc.runId}`;
+  return null;
+}
+
+/** What the site shows next to a record: reaudit reasons (an older audit policy, or a version the listing has moved
+ *  off) and assertion 'maintainer' for a record with no CI run. */
+export function kernelCheckFlags(kc, listing) {
+  const reaudit = [];
+  if ((kc.policy ?? 1) < AUDIT_POLICY) reaudit.push(`audit policy ${kc.policy ?? 1}, current ${AUDIT_POLICY}`);
+  if (kc.ref !== undefined && kc.ref !== listing.version && kc.commit !== listing.version) reaudit.push(`checked ${kc.ref}, listing is at ${listing.version}`);
+  return { ...(reaudit.length ? { reaudit } : {}), ...(kc.run === null ? { assertion: 'maintainer' } : {}) };
 }
 
 // Fields that change on every run; --check ignores them.
@@ -277,16 +332,22 @@ function buildRegistry() {
   const kcPath = join(ROOT, 'registry', 'kernel-checks.json');
   const kernelChecks = existsSync(kcPath) ? JSON.parse(readFileSync(kcPath, 'utf8')) : {};
   for (const [slug, kc] of Object.entries(kernelChecks)) {
-    if (!ecosystemTools.some((t) => t.slug === slug)) throw new Error(`registry/kernel-checks.json: "${slug}" is not an ecosystem listing`);
-    if (!/^[0-9a-f]{40}$/.test(kc.commit) || !Number.isInteger(kc.theorems) || typeof kc.ok !== 'boolean') throw new Error(`registry/kernel-checks.json: "${slug}" needs a full commit, theorems and ok`);
+    const listing = ecosystemTools.find((t) => t.slug === slug);
+    if (!listing) throw new Error(`registry/kernel-checks.json: "${slug}" is not an ecosystem listing`);
+    const bad = kernelCheckError(kc, listing);
+    if (bad) throw new Error(`registry/kernel-checks.json: "${slug}" ${bad}`);
   }
-  for (const t of ecosystemTools) if (kernelChecks[t.slug]) t.kernelCheck = kernelChecks[t.slug];
+  for (const t of ecosystemTools) if (kernelChecks[t.slug]) t.kernelCheck = { ...kernelChecks[t.slug], ...kernelCheckFlags(kernelChecks[t.slug], t) };
   const tools = [...coreTools, ...ecosystemTools];
   const programs = buildProgramsIndex();
 
   const totalTheorems = coreTools.reduce((acc, t) => acc + t.verification.theoremCount, 0);
   const totalLeanFiles = coreTools.reduce((acc, t) => acc + t.verification.leanFileCount, 0);
-  const registrySha256 = sha256(coreTools.map((t) => `${t.slug}@${t.version}:${t.verification.sourceSha256}`).join('\n'));
+  // Ecosystem listings and their kernel-check receipts are hashed too, so any change to the served tool set moves the digest.
+  const registrySha256 = sha256([
+    ...coreTools.map((t) => `${t.slug}@${t.version}:${t.verification.sourceSha256}`),
+    ...ecosystemTools.map((t) => stable(t)),
+  ].join('\n'));
 
   const registry = {
     apiVersion: 'v1',
@@ -320,6 +381,8 @@ function buildRegistry() {
       programs: '/v1/programs',
       programDetail: '/v1/programs/:programId',
       programBadge: '/v1/programs/:programId/badge.svg',
+      verifyProgram: '/v1/verify/:programId?cluster=mainnet-beta|devnet',
+      statements: '/v1/statements',
       firewall: 'POST /v1/firewall/check',
       mcp: 'POST /mcp',
       status: '/v1/status',
