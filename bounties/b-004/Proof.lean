@@ -96,4 +96,3 @@ theorem LeanMultisig.Model.spendingLimitUse_total_within_period (sl sl' : Spendi
   have := (LeanMultisig.Model.fold_aux uses sl sl' h).2 hsame
   exact this
 
-#print axioms LeanMultisig.Model.spendingLimitUse_total_within_period
