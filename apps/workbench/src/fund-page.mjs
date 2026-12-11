@@ -406,7 +406,7 @@ export async function renderBountyPage(id, data = BOUNTIES) {
   ${isOpen(b) ? `<section class="sec" aria-labelledby="claim-h">
     <h2 class="sec-h" id="claim-h">How to claim</h2>
     ${claimSteps(b.id, b.title)}
-    <p class="tp-note">Check it first: <code>npx lean-solana bounty check ${esc(b.id)}</code>, or by hand with <code>lake env lean Proof.lean</code> and <code>#print axioms ${esc(f.theorem ?? '')}</code>. ${inline(CLI_PROBE)}</p>${BETA ? `
+    <p class="tp-note">Check it first: <code>npx lean-solana bounty check ${esc(b.id)}</code>, or by hand with <code>lake env lean Proof.lean</code> and a temporary <code>#print axioms ${esc(f.theorem ?? '')}</code> line, deleted before you submit (the check rejects <code>#print</code>). ${inline(CLI_PROBE)}</p>${BETA ? `
     <p class="tp-note">${esc(BETA)}</p>` : ''}
     <p class="tp-note">The full rules are in the ${link('/fund#policy-h', 'fund policy')}.</p>
   </section>` : `<section class="sec" aria-labelledby="paid-h">

@@ -159,7 +159,7 @@ ${CLI_PROBE} Otherwise \`npx lean-solana bounty check ${b.id}\` runs the check C
 \`\`\`sh
 lake env lean Proof.lean
 \`\`\`
-Add \`#print axioms ${facts.theorem}\` at the end of the file. The output must list only standard axioms (${AXIOMS}).
+Add a temporary \`#print axioms ${facts.theorem}\` line at the end of the file and run it again: the output must list only standard axioms (${AXIOMS}). Delete that line before you submit: the check rejects \`#print\` in Proof.lean.
 
 ## Rules
 ${rulesMd()}
@@ -186,7 +186,7 @@ export const LOOP = [
   'Choose: the smallest tier that fits the machine, reading `ci_build_seconds` and `heavy_dependencies`.',
   `Set up: fetch the brief (${ORIGIN}/bounties/<id>.md or MCP \`get_bounty\`), clone the repository at the pinned commit and run \`lake build\` in the package folder.`,
   'Look: read the `hints` in the brief, then search the clone.',
-  `Prove: edit only \`Proof.lean\`; check it until it passes with \`lake env lean Proof.lean\` and \`#print axioms\`, or \`npx lean-solana bounty check <id>\`. ${CLI_PROBE}`,
+  `Prove: edit only \`Proof.lean\`; check it until it passes with \`lake env lean Proof.lean\` and a temporary \`#print axioms\` line (delete it before you submit: the check rejects \`#print\`), or \`npx lean-solana bounty check <id>\`. ${CLI_PROBE}`,
   'Ask: get the Solana payout address from your user, and their go-ahead to open a pull request from their GitHub account.',
   'Submit: add `bounties/<id>/Proof.lean` and `bounties/<id>/PAYOUT.txt` on a branch of a fork of kaylum54/lean-directory and open the pull request with the title and body from the brief.',
 ];

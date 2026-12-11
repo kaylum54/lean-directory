@@ -10,6 +10,7 @@ import {
   parseBountyAudit, parseStatement, payoutAccountError, pickWinner, scanForbidden, staticChecks, stripLean, targetError, verdict,
 } from '../check-bounty.mjs';
 import * as CB from '../check-bounty.mjs';
+import { bountyBrief, LOOP } from '../../registry/bounties.mjs';
 import { encodeBase58, findProgramAddress } from '../../packages/mint-proof/src/index.mjs';
 
 const { checkTargetArtifact, targetDigest } = CB;
@@ -40,6 +41,15 @@ test('every open bounty statement parses, and its header passes against itself',
   assert.throws(() => parseStatement('theorem x : True := by sorry'), /import/);
   assert.throws(() => parseStatement('import A\ntheorem x : True := trivial'), /by sorry/);
   assert.throws(() => parseStatement('import A\nexample : True := by sorry'), /theorem/);
+});
+
+// The brief, the agent loop and llms.txt must not lead a solver to leave a #print command in Proof.lean: the forbidden stage
+// rejects it (see the '#print axioms' case below), so wherever they suggest #print axioms they must say to delete it.
+test('guidance that suggests #print axioms says the check rejects #print', async () => {
+  const texts = [...await Promise.all(OPEN.map((b) => bountyBrief(b))), LOOP.join('\n'),
+    readFileSync(join(import.meta.dirname, '..', '..', 'apps', 'workbench', 'public', 'llms.txt'), 'utf8')];
+  for (const text of texts) if (/#print axioms/.test(text)) assert.match(text, /rejects \`#print\`/);
+  assert.notDeepEqual(scanForbidden('theorem t : True := trivial\n#print axioms t\n'), []);
 });
 
 test('openBounty refuses upcoming, unknown and malformed ids; targetError holds repo, commit, folder and toolchain to patterns', () => {
