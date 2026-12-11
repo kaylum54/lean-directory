@@ -742,3 +742,4 @@ theorem ProtectedTransfer.cancel_ok_only_if_stored_sender_signed (sender progId 
   · exact h1
   · exact bytes32 s (AccountView.dataPtr vault + offSender)
       (AccountView.keyPtr sender) w0 w1 w2 w3
+
