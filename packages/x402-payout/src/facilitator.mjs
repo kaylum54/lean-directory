@@ -5,13 +5,14 @@ import { registerExactSvmScheme } from '@x402/svm/exact/facilitator';
 import { toFacilitatorSvmSigner, COMPUTE_BUDGET_PROGRAM_ADDRESS, MAINNET_RPC_URL } from '@x402/svm';
 import { createKeyPairSignerFromBytes, getBase64Encoder, getTransactionDecoder, getCompiledTransactionMessageDecoder } from '@solana/kit';
 import { TOKEN_2022_PROGRAM_ADDRESS } from '@solana-program/token-2022';
-import { MAINNET, DEVNET, mainnetOff } from './order.mjs';
+import { MAINNET, DEVNET, mainnetOff, BOUNTY_ID } from './order.mjs';
 import { rewardAccountFor } from './fund.mjs';
 
 export const LDR_MINT = '63SErNtBMa4oM2P2QFFu62YTzuNQCtxwBufH5rLHpump';
 export const VAULT = '9tcoiUim24CRXkuNNziNU8S9pF9oANA2uV5Xs1Lu1vQu'; // the fund wallet (registry/fund-policy.md)
 // The payout agent sets 60,000 (agent.mjs COMPUTE_UNIT_LIMIT); the sponsor pays for no more than that.
 export const MAX_SPONSORED_COMPUTE_UNITS = 60_000;
+const MEMO_RE = new RegExp(`^ldr:(${BOUNTY_ID}):[0-9a-f]{64}$`);
 
 /** The SetComputeUnitLimit of a base64 wire transaction (version 0 or legacy), or null if it has none. */
 export function computeUnitLimitOf(b64) {
@@ -50,7 +51,7 @@ export function createFacilitator(signer, networks, policy) {
     let limit = null;
     try { limit = computeUnitLimitOf(p?.payload?.transaction); } catch {}
     if (limit === null || limit > MAX_SPONSORED_COMPUTE_UNITS) return 'compute_limit_outside_fund_policy';
-    const bounty = /^ldr:(b-\d{3}|b-rehearsal):[0-9a-f]{64}$/.exec(r?.extra?.memo ?? '')?.[1];
+    const bounty = MEMO_RE.exec(r?.extra?.memo ?? '')?.[1];
     let source = null;
     try { source = transferSourceOf(p?.payload?.transaction); } catch {}
     if (!bounty || !source || source !== (await rewardAccountFor(policy.vault, bounty))) return 'source_not_bounty_reward_account';

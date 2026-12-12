@@ -7,7 +7,7 @@ import {
 } from '@solana/kit';
 import { getTransferCheckedInstruction, TOKEN_2022_PROGRAM_ADDRESS } from '@solana-program/token-2022';
 import { computeBudgetInstructions, MEMO_PROGRAM_ADDRESS, DEFAULT_COMPUTE_UNIT_PRICE_MICROLAMPORTS } from '@x402/svm';
-import { verifyVerdict, requirementsFor, sameJson, decodeHeader, encodeHeader, sha256Hex, proofPath, memoFor, MAINNET } from './order.mjs';
+import { verifyVerdict, requirementsFor, sameJson, decodeHeader, encodeHeader, sha256Hex, proofPath, memoFor, MAINNET, isSelfTest } from './order.mjs';
 import { pickWinner } from '../../../scripts/check-bounty.mjs';
 import { readTokenAccount, ataFor, noteSpend, SYSTEM_PROGRAM } from './fund.mjs';
 
@@ -96,7 +96,7 @@ export async function buildPayment({ chain, payout, rewardAccount, requirements,
 /**
  * config: { chain, payout (KeyPairSigner, delegate only, holds no SOL), network, mint, decimals, sponsor (pinned fee payer),
  *   mainnet: { enabled: true, preflight: [{ name, ok }] } (required on mainnet: an explicit flag and a passing preflight),
- *   cohort: Set of GitHub user ids (during the beta only they are paid; b-rehearsal is exempt),
+ *   cohort: Set of GitHub user ids (during the beta only they are paid; self-tests are exempt),
  *   origin (pinned Worker origin), checkerPubkey, loadVerdicts() -> the signed verdict file's entries,
  *   bounties: { [id]: { amount: bigint, rewardAccount, author (rule 11: the target repository's owner login, or null) } }, caps: { perBounty: bigint, perMonth: bigint },
  *   state (fileState or memoryState), fetchImpl, ensureRecipientAta(owner) -> { ata, sig }, now() -> ISO string }
@@ -111,7 +111,7 @@ export function createPayoutAgent(cfg) {
   }
   const cohort = cfg.cohort ?? null;
   const refuse = (why) => { throw Object.assign(new Error(`refused: ${why}`), { refused: why }); };
-  const inCohort = (v) => !cohort || v.bounty === 'b-rehearsal' || cohort.has(v.userId);
+  const inCohort = (v) => !cohort || isSelfTest(v.bounty) || cohort.has(v.userId);
 
   /**
    * The policy's winner from signed data (registry/fund-policy.md rules 3, 8, 10, and the beta cohort): among the

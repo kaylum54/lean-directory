@@ -17,15 +17,18 @@ import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { signVerdict, verifyVerdict, checkVerdictShape, sameJson, sha256Hex, MAINNET } from '../packages/x402-payout/src/order.mjs';
+import { signVerdict, verifyVerdict, checkVerdictShape, sameJson, sha256Hex, MAINNET, isSelfTest, selfTestWalletOk, SELF_TEST_WALLETS } from '../packages/x402-payout/src/order.mjs';
 import { verdictFields, checkPayout, checkPayoutAccount, staticChecks, openBounty, pushedAtFromSuites, repoOwner, ID, LDR_MINT, LDR_DECIMALS, NETWORK } from './check-bounty.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const VERDICTS = join(ROOT, 'registry', 'bounty-verdicts.json');
 export const REPO = 'kaylum54/lean-directory';
 export const COHORT_REPO = 'kaylum54/lean-beta-cohort';
-// The rehearsal pays a small amount Kay names; it may not exceed 1,000 $LDR.
+// A self-test pays a small amount Kay names. The finished b-rehearsal kept its limit of 1,000 $LDR; every later one
+// (b-rehearsal-2 to -99) pays at most 1 $LDR, as the fund policy says (dated decision of 12 Dec 2026).
 export const REHEARSAL_MAX = 1_000_000_000n;
+export const SELF_TEST_MAX = 1_000_000n;
+export const selfTestMax = (id) => (id === 'b-rehearsal' ? REHEARSAL_MAX : SELF_TEST_MAX);
 const DAY = 86_400_000;
 
 const b64 = (bytes) => Buffer.from(bytes).toString('base64');
@@ -157,14 +160,18 @@ export const cohortIds = (api = ghApi) => new Set(api(`repos/${COHORT_REPO}/coll
  */
 export async function signRecord({ record, bounties, key, reviewed, existing = [], cohort = null, payToCheck = checkPayoutAccount }) {
   // Only the verdict that is signed decides the branch: a top-level field is not covered by the signature.
-  const rehearsal = record?.verdict?.bounty === 'b-rehearsal';
-  if (!rehearsal && record?.rehearsal) throw new Error('a record marked rehearsal must carry a b-rehearsal verdict');
+  const rehearsal = isSelfTest(record?.verdict?.bounty);
+  if (!rehearsal && record?.rehearsal) throw new Error('a record marked rehearsal must carry a self-test verdict (b-rehearsal or b-rehearsal-2 to -99)');
   const v = rehearsal ? record.verdict : verdictFields(record, bounties.bounties.find((x) => x.id === record?.bounty));
   checkVerdictShape(v);
   if (v.network !== MAINNET || v.mint !== LDR_MINT || v.decimals !== LDR_DECIMALS) throw new Error('the verdict is not for $LDR on Solana mainnet');
   if (rehearsal) {
-    if (record.rehearsal !== true || reviewed !== 'rehearsal') throw new Error('a b-rehearsal verdict needs a rehearsal record and --reviewed rehearsal');
-    if (BigInt(v.amount) > REHEARSAL_MAX) throw new Error(`the rehearsal amount is over ${REHEARSAL_MAX} raw units (1,000 $LDR)`);
+    if (record.rehearsal !== true || reviewed !== 'rehearsal') throw new Error(`a ${v.bounty} verdict needs a rehearsal record and --reviewed rehearsal`);
+    // No pull request or solver: with "already signed" keyed on (bounty, pr), this makes one verdict per self-test id.
+    if (v.pr !== 0 || v.userId !== 0 || v.login !== 'rehearsal') throw new Error(`a ${v.bounty} verdict has pr 0, userId 0 and login rehearsal (no pull request, no solver)`);
+    if (!selfTestWalletOk(v.payTo)) throw new Error(`payTo ${v.payTo} is not a fund-controlled self-test wallet (${SELF_TEST_WALLETS.join(', ')})`);
+    const max = selfTestMax(v.bounty);
+    if (BigInt(v.amount) > max) throw new Error(`the rehearsal amount is over ${max} raw units (${max === SELF_TEST_MAX ? '1' : '1,000'} $LDR)`);
   } else {
     if (reviewed !== String(v.pr)) throw new Error(`--reviewed must name the pull request this record is for (#${v.pr}): a human reviews it before anything is signed`);
     const b = bounties.bounties.find((x) => x.id === v.bounty);
@@ -205,6 +212,8 @@ export async function main(argv, { api = ghApi, fetchImpl = fetch } = {}) {
   const record = pos[0] === 'pr'
     ? await recordFromGitHub({ pr: pos[1], repo: f.repo ?? REPO, bounties, api, fetchImpl, payToCheck })
     : JSON.parse(readFileSync(pos[1], 'utf8'));
+  // A real bounty's record comes from GitHub (pr mode), never from a hand-written file.
+  if (pos[0] === 'rehearsal' && !isSelfTest(record?.verdict?.bounty)) throw new Error(`${pos[1]} is not a self-test record (b-rehearsal or b-rehearsal-2 to -99); a bounty is signed with: pr <number>`);
   const file = f.verdicts ?? VERDICTS;
   const existing = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).verdicts : [];
   if (pos[0] === 'pr') {

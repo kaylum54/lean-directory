@@ -7,6 +7,7 @@ import { FUND_POLICY } from '../../../registry/fund-policy.mjs';
 import { BOUNTIES, BETA, TIER, RULES, CLI_PROBE, sol, reward, findBounty, published, bountyFacts, bountyBrief, bountiesIndexMd, bountyNotFoundMd } from '../../../registry/bounties.mjs';
 import { MIN_ACCOUNT_DAYS, LEAN_LEVELS, BETA_CLOSED, BETA_CLOSED_MSG } from './beta-apply.mjs';
 import { esc, HTML_HEADERS, ARROW, MARK, CA_BAR, NAV_EXT } from './tool-page.mjs';
+import { isSelfTest } from '../../../packages/x402-payout/src/order.mjs';
 
 export { FUND, SPENDS, BOUNTIES, sol };
 
@@ -35,15 +36,17 @@ const KINDS = { 'fees-in': 'Fees accrued', claim: 'Claimed', buy: '$LDR buy', se
   claim_and_out: 'Claimed, with money out', 'in-ldr': '$LDR received', sponsor: 'Payout sponsor spend' };
 const newestFirst = (rows) => [...rows].sort((a, b) => b.time.localeCompare(a.time));
 
-// b-rehearsal is an operational self-test of the payout rail (fund policy, 12 Dec 2026), never a bounty. Its rows are
-// those the chain ties to it (row.bounty) or whose spends entry names it.
+// b-rehearsal (and b-rehearsal-2 to -99) are operational self-tests of the payout rail (fund policy, 12 Dec 2026), never
+// bounties. Their rows are those the chain ties to one (row.bounty) or whose spends entry names one.
 export const SELF_TEST = 'b-rehearsal';
+/** sig -> the self-test id each row belongs to. */
+export const selfTestOf = (rows, entries) => new Map([...rows, ...entries].filter((r) => isSelfTest(r.bounty)).map((r) => [r.sig, r.bounty]));
 const SELF_KINDS = { bounty_account: 'reward account opened and funded', reward_buy: 'reward account funded', payout: 'payout (x402)', buy: '$LDR buy', burn_account: 'burn account funded', burn: '$LDR burned', out: 'sponsor float', sponsor: 'recipient account created by the sponsor' };
 export const SELF_TEST_NOTE = 'b-rehearsal (12 Dec 2026) was an operational self-test of the payout rail, not a bounty: it paid 1 $LDR to a wallet the fund controls. Its proof hash 077d2116cc8bf4f717e2bcf0ab2c075bd4abfa27bfbbb34d2c66312e65f1b98e is a stand-in, the sha256 of the repository\'s LICENSE file at commit c9c1ec5, not a Lean proof. Rule 5 spreads a matching buy over 12 to 24 hours; for this self-test it was one swap, 2 minutes 42 seconds after the payout, and it bought more than 1 $LDR. The burn was exactly 1 $LDR.';
 
 // Which $LDR buys were for bounties: named in registry/bounties.json, or recorded in fund-spends.json with purpose
 // "open" (the 2x buy at open, 12 Dec 2026) or "burn" (a matched buy-and-burn).
-const BUYS = [['bountyReward', 'for bounty rewards'], ['matched', 'for matched buy-and-burns'], ['selfTest', 'for the b-rehearsal self-test'], ['other', 'not for a bounty (listed under Spends)']];
+const BUYS = [['bountyReward', 'for bounty rewards'], ['matched', 'for matched buy-and-burns'], ['selfTest', 'for payout rail self-tests'], ['other', 'not for a bounty (listed under Spends)']];
 export const purposeOf = (bounties, entries = SPENDS.entries) => {
   const tagged = (p) => entries.filter((e) => e.kind === 'buy' && e.bounty && e.purpose === p).map((e) => e.sig);
   const reward = new Set([...bounties.map((b) => b.reward_buy_tx).filter(Boolean), ...tagged('open')]);
@@ -57,8 +60,8 @@ export const receiptCell = (r) => (!r ? 'None' : /^https:\/\//.test(r) ? link(r,
 export function fundPayload(bounties = BOUNTIES.bounties) {
   const split = SPLIT.map((s) => { const l = Math.floor((FUND.walletBalance * s.percent) / 100); return { ...s, lamports: l, sol: sol(l) }; });
   const purpose = purposeOf(bounties);
-  const selfTest = new Set([...FUND.rows.filter((r) => r.bounty === SELF_TEST), ...SPENDS.entries.filter((e) => e.bounty === SELF_TEST)].map((r) => r.sig));
-  const rows = newestFirst(FUND.rows).map((r) => (selfTest.has(r.sig) ? { ...r, selfTest: true, ...(r.kind === 'buy' && { purpose: 'selfTest' }) } : r.kind === 'buy' ? { ...r, purpose: purpose(r.sig) } : r));
+  const selfTest = selfTestOf(FUND.rows, SPENDS.entries);
+  const rows = newestFirst(FUND.rows).map((r) => (selfTest.has(r.sig) ? { ...r, selfTest: selfTest.get(r.sig), ...(r.kind === 'buy' && { purpose: 'selfTest' }) } : r.kind === 'buy' ? { ...r, purpose: purpose(r.sig) } : r));
   const buys = Object.fromEntries(BUYS.map(([k]) => {
     // reward_buy rows are bounty reward buys too, so the breakdown sums to totals.boughtLdr (Neon F4).
     const l = rows.filter((r) => (r.kind === 'reward_buy' && !r.selfTest ? 'bountyReward' : r.purpose) === k && !r.failed).reduce((a, r) => a + r.lamports, 0);
@@ -168,7 +171,7 @@ ${CA_BAR}
 }
 
 /** A ledger row's kind as /fund shows it. */
-export const ledgerKind = (r) => (r.selfTest ? `Self-test ${SELF_TEST}, not a bounty: ${SELF_KINDS[r.kind] ?? KINDS[r.kind] ?? r.kind}${r.failed ? ' (failed)' : ''}` : `${KINDS[r.kind] ?? r.kind}${r.purpose ? `, ${BUYS.find(([k]) => k === r.purpose)[1]}` : ''}${r.failed ? ' (failed)' : ''}${r.legs ? `: ${r.legs.map((l) => `${KINDS[l.kind] ?? l.kind} ${l.bounty}`).join('; ')}` : ''}`);
+export const ledgerKind = (r) => (r.selfTest ? `Self-test ${r.selfTest}, not a bounty: ${SELF_KINDS[r.kind] ?? KINDS[r.kind] ?? r.kind}${r.failed ? ' (failed)' : ''}` : `${KINDS[r.kind] ?? r.kind}${r.purpose ? `, ${BUYS.find(([k]) => k === r.purpose)[1]}` : ''}${r.failed ? ' (failed)' : ''}${r.legs ? `: ${r.legs.map((l) => `${KINDS[l.kind] ?? l.kind} ${l.bounty}`).join('; ')}` : ''}`);
 
 export function renderFundPage(bounties) {
   const f = fundPayload(bounties);
