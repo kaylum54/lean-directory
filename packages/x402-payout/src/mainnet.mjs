@@ -9,7 +9,8 @@
 //        fund-burn also needs --bought <sig> (repeatable): the swaps the vault signed that bought the matching amount
 //   node scripts/x402-mainnet.mjs preflight <bounty> [--over <pr>...]   read-only checks before a payout (exit 1 on any FAIL);
 //        reads open pull requests through `gh`; --over names an earlier one Kay has ruled out (as sign-verdict)
-//   node scripts/x402-mainnet.mjs rehearsal --pay-to <wallet> --amount <raw units> [--reset]   the b-rehearsal record and its steps
+//   node scripts/x402-mainnet.mjs rehearsal [--id b-rehearsal-<n>] --pay-to <wallet> --amount <raw units> [--reset]
+//        a self-test's record and its steps (default id b-rehearsal; b-rehearsal-2 to -99 each get their own record)
 //   node scripts/x402-mainnet.mjs pay <bounty> --payout-key <file> --sponsor-key <file>  pays over x402 after preflight
 //   node scripts/x402-mainnet.mjs reconcile <bounty> --payout-key <file> --sponsor-key <file>
 //
@@ -37,14 +38,22 @@ import {
 } from './fund.mjs';
 import { LDR_MINT, VAULT } from './facilitator.mjs';
 import { createPayoutAgent, fileState } from './agent.mjs';
-import { MAINNET, verifyVerdict, requirementsFor, decodeHeader, sameJson, sha256Hex, proofPath, checkVerdictShape, memoFor } from './order.mjs';
+import { MAINNET, verifyVerdict, requirementsFor, decodeHeader, sameJson, sha256Hex, proofPath, checkVerdictShape, memoFor, isSelfTest, selfTestWalletOk, SELF_TEST_WALLETS } from './order.mjs';
 import { ldrRaw, pickWinner, repoOwner } from '../../../scripts/check-bounty.mjs';
-import { earlierOpen, ghApi, REHEARSAL_MAX } from '../../../scripts/sign-verdict.mjs';
+import { earlierOpen, ghApi, selfTestMax } from '../../../scripts/sign-verdict.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export { VAULT };
 export const CONFIG = join(ROOT, 'ops', 'x402', 'mainnet.json');
-export const REHEARSAL_RECORD = join(ROOT, 'ops', 'x402', 'rehearsal-record.json');
+/** A self-test's record: rehearsal-record.json for b-rehearsal, rehearsal-record-<n>.json for b-rehearsal-<n>. */
+export function recordFile(id, root = ROOT) {
+  if (!isSelfTest(id)) throw new Error(`--id must be b-rehearsal or b-rehearsal-2 to b-rehearsal-99, not ${id}`);
+  return join(root, 'ops', 'x402', id === 'b-rehearsal' ? 'rehearsal-record.json' : `rehearsal-record-${id.slice('b-rehearsal-'.length)}.json`);
+}
+export const REHEARSAL_RECORD = recordFile('b-rehearsal');
+/** Every self-test with a record: b-rehearsal (s.rehearsal) first, then b-rehearsal-<n> (s.rehearsals). */
+export const selfTestIds = (s) => [...(s.rehearsal ? ['b-rehearsal'] : []), ...Object.keys(s.rehearsals ?? {})];
+const selfTestRecord = (s, id) => (id === 'b-rehearsal' ? s.rehearsal : s.rehearsals?.[id]);
 const SPONSOR_MIN = 10_000_000n; // 0.01 SOL: a payout fee plus one solver token account (~0.0021 SOL), several times over
 const RENT_TOKEN_ACCOUNT = 165;
 
@@ -68,8 +77,17 @@ export function loadSettings({ root = ROOT } = {}) {
   const cfgFile = join(root, 'ops', 'x402', 'mainnet.json');
   const cfg = existsSync(cfgFile) ? JSON.parse(readFileSync(cfgFile, 'utf8')) : {};
   const bounties = JSON.parse(readFileSync(join(root, 'registry', 'bounties.json'), 'utf8')).bounties;
-  const rehearsalFile = join(root, 'ops', 'x402', 'rehearsal-record.json');
+  const rehearsalFile = recordFile('b-rehearsal', root);
   const rehearsal = existsSync(rehearsalFile) ? JSON.parse(readFileSync(rehearsalFile, 'utf8')) : null;
+  const rehearsals = {}; // b-rehearsal-2..99: a record counts only under the id its verdict names
+  for (let n = 2; n <= 99; n++) {
+    const id = `b-rehearsal-${n}`;
+    const file = recordFile(id, root);
+    let r = null;
+    // One unreadable record (a cut-off write, a bad hand edit) costs only its own id, never every other payout or burn.
+    try { r = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null; } catch (e) { console.warn(`skipping ${file}: ${e.message}`); }
+    if (r?.verdict?.bounty === id) rehearsals[id] = r;
+  }
   const verdictsFile = join(root, 'registry', 'bounty-verdicts.json');
   const localVerdicts = existsSync(verdictsFile) ? JSON.parse(readFileSync(verdictsFile, 'utf8')).verdicts : null;
   return {
@@ -78,18 +96,19 @@ export function loadSettings({ root = ROOT } = {}) {
     verdictsUrl: vars.X402_VERDICTS_URL ?? null, facilitatorUrl: vars.X402_FACILITATOR_URL ?? null,
     caps: { perBounty: cfg.caps?.perBounty ?? null, perMonth: cfg.caps?.perMonth ?? null }, mainnetEnabled: cfg.mainnetEnabled === true, auto: cfg.auto === true,
     state: cfg.state ? cfg.state.replace(/^~(?=[/\\])/, homedir()) : null,
-    bounties, rehearsal, localVerdicts, spends: join(root, 'registry', 'fund-spends.json'),
+    bounties, rehearsal, rehearsals, localVerdicts, spends: join(root, 'registry', 'fund-spends.json'),
   };
 }
 
-const rehearsalAmountOk = (a) => /^[1-9]\d*$/.test(a ?? '') && BigInt(a) <= REHEARSAL_MAX;
+const rehearsalAmountOk = (a, id) => /^[1-9]\d*$/.test(a ?? '') && BigInt(a) <= selfTestMax(id);
 
-/** The bounty's reward in raw units: reward_ldr for a real bounty, the rehearsal record's amount for b-rehearsal. */
+/** The bounty's reward in raw units: reward_ldr for a real bounty, its own record's amount for a self-test. */
 export function rewardOf(s, id) {
-  if (id === 'b-rehearsal') {
-    if (!s.rehearsal?.verdict?.amount) throw new Error('no rehearsal record: run `rehearsal --pay-to <wallet> --amount <raw>` first');
-    if (!rehearsalAmountOk(s.rehearsal.verdict.amount)) throw new Error(`the rehearsal amount ${s.rehearsal.verdict.amount} is not 1 to ${REHEARSAL_MAX} raw units`);
-    return BigInt(s.rehearsal.verdict.amount);
+  if (isSelfTest(id)) {
+    const amount = selfTestRecord(s, id)?.verdict?.amount;
+    if (!amount) throw new Error(`no rehearsal record for ${id}: run \`rehearsal --id ${id} --pay-to <wallet> --amount <raw>\` first`);
+    if (!rehearsalAmountOk(amount, id)) throw new Error(`the rehearsal amount ${amount} is not 1 to ${selfTestMax(id)} raw units`);
+    return BigInt(amount);
   }
   const b = s.bounties.find((x) => x.id === id);
   if (!b) throw new Error(`unknown bounty ${id}`);
@@ -198,7 +217,9 @@ async function reserveFills(chain, { bounty, vault = VAULT, mint = LDR_MINT, amo
   const fresh = fills.filter((x) => !x.recorded);
   if (fresh.length) {
     const date = new Date().toISOString().slice(0, 10);
-    ledger.entries.push(...fresh.map((x) => ({ sig: x.sig, date, kind: 'buy', bounty, purpose, tokens: String(x.got), what: step === 'open'
+    ledger.entries.push(...fresh.map((x) => ({ sig: x.sig, date, kind: 'buy', bounty, purpose, tokens: String(x.got), what: step === 'open' && isSelfTest(bounty)
+      ? `Reward and matched buy for the self-test ${bounty} (an operational self-test of the payout rail, not a bounty; fund policy rule 5, as amended 12 Dec 2026): a swap that bought ${x.got} raw $LDR into the fund wallet before it opened (tx open).`
+      : step === 'open'
       ? `Reward and matched buy for ${bounty} (fund policy rule 5, as amended 12 Dec 2026): a swap that bought ${x.got} raw $LDR into the fund wallet before the bounty opened (tx open).`
       : `Matched buy for ${bounty}'s burn: a swap that bought ${x.got} raw $LDR into the fund wallet.`, receipt: null })));
     writeFileSync(`${spends}.tmp`, `${JSON.stringify(ledger, null, 2)}\n`);
@@ -329,8 +350,10 @@ export async function preflight({ chain, fetchImpl = fetch, s, bounty, verdicts,
   await check('mint', async () => { const m = checkMintForRail(await chain.getAccount(s.mint)); return `$LDR Token-2022, ${m.decimals} decimals, ${m.extensions.join(' + ')}`; });
   await check('reward', () => {
     const b = s.bounties.find((x) => x.id === bounty);
-    if (bounty !== 'b-rehearsal' && !['open', 'in-progress'].includes(b?.status)) throw new Error(`${bounty} is ${b?.status ?? 'unknown'}: only an open bounty is paid`);
-    if (amount == null) throw new Error(`${bounty} has no reward_ldr`); if (s.caps.perBounty != null && amount > BigInt(s.caps.perBounty)) throw new Error(`reward ${amount} is over caps.perBounty`); return `${amount} raw units`; });
+    if (!isSelfTest(bounty) && !['open', 'in-progress'].includes(b?.status)) throw new Error(`${bounty} is ${b?.status ?? 'unknown'}: only an open bounty is paid`);
+    // rewardOf's own refusal first (a self-test over its cap), then a bounty with no reward_ldr.
+    if (amount == null) { rewardOf(s, bounty); throw new Error(`${bounty} has no reward_ldr`); }
+    if (s.caps.perBounty != null && amount > BigInt(s.caps.perBounty)) throw new Error(`reward ${amount} is over caps.perBounty`); return `${amount} raw units`; });
   const rewardAccount = await rewardAccountFor(s.vault, bounty);
   await check('reward_account', async () => {
     const r = await readTokenAccount(chain, rewardAccount);
@@ -376,7 +399,7 @@ export async function preflight({ chain, fetchImpl = fetch, s, bounty, verdicts,
   // its current head, may be the real winner. It is signed or ruled out (--over) first.
   await check('candidates', () => {
     if (!verdict) throw new Error('no verdict');
-    if (bounty === 'b-rehearsal') return 'rehearsal: no pull requests';
+    if (isSelfTest(bounty)) return 'rehearsal: no pull requests';
     const earlier = earlierOpen({ record: verdict, api: github, existing: served, over });
     if (earlier.length) throw new Error(`#${earlier.join(', #')} pushed before the winner for ${bounty}, its audit passed or is still running, and it has no verdict: sign it, or rule it out and pass --over <pr>`);
     return 'no earlier open pull request is undecided';
@@ -385,7 +408,9 @@ export async function preflight({ chain, fetchImpl = fetch, s, bounty, verdicts,
     if (!verdict) throw new Error('no verdict');
     const a = await chain.getAccount(verdict.payTo);
     if (a && a.owner !== SYSTEM_PROGRAM) throw new Error(`${verdict.payTo} is owned by ${a.owner}, not a wallet`);
-    return a ? 'a wallet' : 'a new wallet (no account yet)';
+    if (!isSelfTest(bounty)) return a ? 'a wallet' : 'a new wallet (no account yet)';
+    if (!selfTestWalletOk(verdict.payTo)) throw new Error(`${verdict.payTo} is not a fund-controlled self-test wallet (${SELF_TEST_WALLETS.join(', ')})`);
+    return `${verdict.payTo}, a fund-controlled self-test wallet: ${a ? 'a wallet' : 'a new wallet (no account yet)'}`;
   });
   await check('proof_bytes', async () => {
     if (!verdict) throw new Error('no verdict');
@@ -411,7 +436,7 @@ export async function preflight({ chain, fetchImpl = fetch, s, bounty, verdicts,
     // reward account is a payout unless the public ledger records its revoke (a bounty withdrawn unpaid).
     const revoked = new Set(s.spends && existsSync(s.spends) ? JSON.parse(readFileSync(s.spends, 'utf8')).entries.filter((e) => e.kind === 'revoke').map((e) => e.bounty) : []);
     const unrecorded = [];
-    for (const id of [...s.bounties.filter((b) => b.reward_ldr != null).map((b) => b.id), ...(s.rehearsal ? ['b-rehearsal'] : [])]) {
+    for (const id of [...s.bounties.filter((b) => b.reward_ldr != null).map((b) => b.id), ...selfTestIds(s)]) {
       if (!st.paid?.[id] && !st.pending?.[id] && !revoked.has(id) && spent(await readTokenAccount(chain, await rewardAccountFor(s.vault, id)))) unrecorded.push(id);
     }
     if (unrecorded.length) throw new Error(`the chain shows ${unrecorded.join(', ')} paid or revoked, but ${s.state} has no record of it: restore the state file; for a bounty withdrawn unpaid, record its revoke in registry/fund-spends.json ("kind": "revoke", "bounty")`);
@@ -437,7 +462,7 @@ export async function keyFile(path) {
   try { return await createKeyPairSignerFromBytes(bytes); } catch { throw refused(); } finally { bytes.fill(0); }
 }
 
-async function plan(s, chain) {
+export async function plan(s, chain) {
   const lines = [];
   const m = checkMintForRail(await chain.getAccount(s.mint));
   lines.push(`$LDR ${s.mint}: Token-2022, ${m.decimals} decimals, extensions ${m.extensions.join(' + ')}; reward and burn accounts are ${m.accountSize} bytes (rent ${await chain.rentExempt(m.accountSize)} lamports each).`);
@@ -445,7 +470,7 @@ async function plan(s, chain) {
   const missing = missingSettings(s);
   lines.push(missing.length ? `Settings still missing: ${missing.join('; ')}.` : 'Settings complete.');
   if (s.sponsor) lines.push(`Sponsor ${s.sponsor}: ${await chain.getBalance(s.sponsor)} lamports.`);
-  const ids = [...s.bounties.filter((b) => ['open', 'in-progress'].includes(b.status)).map((b) => b.id), ...(s.rehearsal ? ['b-rehearsal'] : [])];
+  const ids = [...s.bounties.filter((b) => ['open', 'in-progress'].includes(b.status)).map((b) => b.id), ...selfTestIds(s)];
   for (const id of ids) {
     const b = s.bounties.find((x) => x.id === id);
     const amount = rewardOf(s, id);
@@ -455,6 +480,11 @@ async function plan(s, chain) {
       : spent(r) ? 'spent (paid or revoked): nothing to open; a reopened bounty needs a new id'
       : !rewardReady(r, s.payout, amount) || !reserveReady(await readTokenAccount(chain, await burnAccountFor(s.vault, id)), s.payout, amount) ? (rewardReady(r, s.payout, amount) ? `the reward account is armed without a burn reserve (opened before 12 Dec 2026): the old rule 5 applies; pay by hand, then tx fund-burn ${id} and tx burn ${id}` : `buy 2x the reward in swaps the fund wallet signs, then node scripts/x402-mainnet.mjs tx open ${id} --bought <fill sig>... (or the signing page)`)
         : `open; waits for a reviewed, signed verdict (node scripts/x402-mainnet.mjs preflight ${id})`;
+    if (isSelfTest(id)) { // what is paid is the signed verdict's payTo, never the unsigned record's
+      const signed = [];
+      for (const v of s.localVerdicts ?? []) if (v?.bounty === id && s.checkerPubkey && (await verifyVerdict(v, s.checkerPubkey))) signed.push(v.payTo);
+      lines.push(signed.length ? `${id}: the signed verdict pays ${signed.join(', ')}` : `${id}: no signed verdict yet`);
+    }
     lines.push(`${id}${b ? ` (${b.reward_sol} SOL)` : ''}: reward ${amount ?? 'not bought'}; reward account ${ra} ${r ? `holds ${r.amount}, delegate ${r.delegate ?? 'none'} for ${r.delegatedAmount}` : 'not created'}; burn account ${await burnAccountFor(s.vault, id)}.\n  next: ${next}`);
   }
   return lines.join('\n');
@@ -462,7 +492,7 @@ async function plan(s, chain) {
 
 export async function main(argv) {
   const { values: f, positionals: pos } = parseArgs({ args: argv, allowPositionals: true, options: {
-    'pay-to': { type: 'string' }, amount: { type: 'string' }, bought: { type: 'string', multiple: true }, 'proof-url': { type: 'string' }, 'payout-key': { type: 'string' }, 'sponsor-key': { type: 'string' }, verdicts: { type: 'string' }, over: { type: 'string', multiple: true }, reset: { type: 'boolean' } } });
+    'pay-to': { type: 'string' }, amount: { type: 'string' }, bought: { type: 'string', multiple: true }, 'proof-url': { type: 'string' }, 'payout-key': { type: 'string' }, 'sponsor-key': { type: 'string' }, verdicts: { type: 'string' }, over: { type: 'string', multiple: true }, reset: { type: 'boolean' }, id: { type: 'string' } } });
   const s = loadSettings();
   const [cmd] = pos;
   if (cmd === 'plan') { console.log(await plan(s, await mainnetChain())); return 0; }
@@ -492,12 +522,12 @@ export async function main(argv) {
     if (cmd === 'preflight') { console.log(`Ready: node scripts/x402-mainnet.mjs pay ${bounty} --payout-key <file> --sponsor-key <file>`); return 0; }
     return runAgent(cmd, s, chain, bounty, f, pf);
   }
-  if (cmd === 'rehearsal') return rehearsal(s, f, { chain: s.rehearsal ? await mainnetChain() : null });
+  if (cmd === 'rehearsal') return rehearsal(s, f, { chain: selfTestRecord(s, f.id ?? 'b-rehearsal') ? await mainnetChain() : null });
   if (cmd === 'auto' || cmd === 'reserve-burn') {
     const { autoCli } = await import('./auto.mjs');
     return autoCli(cmd, s, f, pos[1], { mainnetChain });
   }
-  console.error('usage: node scripts/x402-mainnet.mjs plan | tx open|fund-burn|burn <bounty> [--bought <sig>...] | preflight <bounty> | rehearsal --pay-to <wallet> --amount <raw> | pay|reconcile|reserve-burn <bounty> --payout-key <file> --sponsor-key <file> | auto --payout-key <file> --sponsor-key <file>');
+  console.error('usage: node scripts/x402-mainnet.mjs plan | tx open|fund-burn|burn <bounty> [--bought <sig>...] | preflight <bounty> | rehearsal [--id b-rehearsal-<n>] --pay-to <wallet> --amount <raw> | pay|reconcile|reserve-burn <bounty> --payout-key <file> --sponsor-key <file> | auto --payout-key <file> --sponsor-key <file>');
   return 1;
 }
 
@@ -532,19 +562,25 @@ export async function agentFor({ cmd, s, chain, bounty, payout, sponsor, pf, loa
 }
 
 /**
- * b-rehearsal: a small payout to a wallet Kay names, through the same verdict, Worker, facilitator and agent. An existing
- * record is replaced only with --reset, and never once its verdict is signed or its reward account exists.
+ * A self-test (b-rehearsal, or --id b-rehearsal-2 to -99): a small payout to a wallet Kay names, through the same verdict,
+ * Worker, facilitator and agent. An existing record is replaced only with --reset, and never once its verdict is signed or
+ * its reward account exists.
  */
-export async function rehearsal(s, f, { chain, fetchImpl = fetch, file = REHEARSAL_RECORD } = {}) {
+export async function rehearsal(s, f, { chain, fetchImpl = fetch, file } = {}) {
+  const id = f.id ?? 'b-rehearsal';
+  const own = recordFile(id); // throws for an id that is not a self-test
+  file ??= own;
   const payTo = f['pay-to'];
   const amount = f.amount;
-  if (!payTo || !rehearsalAmountOk(amount)) throw new Error(`--pay-to <wallet> and --amount <raw units, 1 to ${REHEARSAL_MAX}> are required`);
-  if (s.rehearsal) {
-    const ra = await rewardAccountFor(s.vault, 'b-rehearsal');
-    if ((s.localVerdicts ?? []).some((v) => v?.bounty === 'b-rehearsal') || (await readTokenAccount(chain, ra))) {
-      throw new Error(`the rehearsal record is frozen: its verdict is signed (registry/bounty-verdicts.json) or its reward account ${ra} exists. A different rehearsal needs a new bounty id`);
+  if (!payTo || !rehearsalAmountOk(amount, id)) throw new Error(`--pay-to <wallet> and --amount <raw units, 1 to ${selfTestMax(id)}> are required`);
+  if (!selfTestWalletOk(payTo)) throw new Error(`--pay-to ${payTo} is not a fund-controlled self-test wallet (${SELF_TEST_WALLETS.join(', ')})`);
+  const existing = selfTestRecord(s, id);
+  if (existing) {
+    const ra = await rewardAccountFor(s.vault, id);
+    if ((s.localVerdicts ?? []).some((v) => v?.bounty === id) || (await readTokenAccount(chain, ra))) {
+      throw new Error(`the ${id} record is frozen: its verdict is signed (registry/bounty-verdicts.json) or its reward account ${ra} exists. A different rehearsal needs a new id (--id b-rehearsal-<n>)`);
     }
-    if (!f.reset) throw new Error(`${file} exists (${s.rehearsal.verdict?.amount} raw to ${s.rehearsal.verdict?.payTo}); pass --reset to replace it`);
+    if (!f.reset) throw new Error(`${file} exists (${existing.verdict?.amount} raw to ${existing.verdict?.payTo}); pass --reset to replace it`);
   }
   // The "proof" is a pinned public file: what matters is that its bytes hash to the signed proofSha256.
   const proofUrl = f['proof-url'] ?? 'https://raw.githubusercontent.com/kaylum54/lean-directory/c9c1ec5cfde2fbe2616e056b944106e34d95c5a7/LICENSE';
@@ -552,22 +588,22 @@ export async function rehearsal(s, f, { chain, fetchImpl = fetch, file = REHEARS
   if (!r.ok) throw new Error(`${proofUrl} answered ${r.status}`);
   const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   const verdict = {
-    amount, bounty: 'b-rehearsal', checkedAt: now, commit: proofUrl.match(/\/([0-9a-f]{40})\//)?.[1] ?? '0'.repeat(40), decimals: LDR_DECIMALS, mint: s.mint,
+    amount, bounty: id, checkedAt: now, commit: proofUrl.match(/\/([0-9a-f]{40})\//)?.[1] ?? '0'.repeat(40), decimals: LDR_DECIMALS, mint: s.mint,
     network: MAINNET, payTo, proofSha256: await sha256Hex(new Uint8Array(await r.arrayBuffer())), proofUrl, pushedAt: now,
     accountCreatedAt: '2000-01-01T00:00:00Z', login: 'rehearsal', pr: 0, userId: 0, // no solver: Kay's own rehearsal
   };
   checkVerdictShape(verdict);
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ rehearsal: true, about: 'Kay\'s mainnet rehearsal (docs/bounties/PAYOUTS.md). Unsigned until sign-verdict.mjs.', verdict }, null, 2)}\n`);
+  writeFileSync(`${file}.tmp`, `${JSON.stringify({ rehearsal: true, about: 'Kay\'s mainnet rehearsal (docs/bounties/PAYOUTS.md). Unsigned until sign-verdict.mjs.', verdict }, null, 2)}\n`);
+  renameSync(`${file}.tmp`, file);
   console.log([
-    `Wrote ${file}: b-rehearsal pays ${amount} raw units of $LDR to ${payTo}.`,
-    `Reward account: ${await rewardAccountFor(s.vault, 'b-rehearsal')}. Steps, in order (the operator runbook):`,
+    `Wrote ${file}: ${id} pays ${amount} raw units of $LDR to ${payTo}.`,
+    `Reward account: ${await rewardAccountFor(s.vault, id)}; burn reserve: ${await burnAccountFor(s.vault, id)}. Steps, in order (the operator runbook):`,
     `1. node scripts/sign-verdict.mjs rehearsal ${file} --key <absolute checker key path> --reviewed rehearsal`,
     `2. release registry/bounty-verdicts.json to the public repo; check X402_VERDICTS_URL serves the signed entry`,
-    `3. buy the reward into the vault, then node scripts/x402-mainnet.mjs tx open b-rehearsal (sign in the fund wallet)`,
-    `4. node scripts/x402-mainnet.mjs preflight b-rehearsal`,
-    `5. node scripts/x402-mainnet.mjs pay b-rehearsal --payout-key <file> --sponsor-key <file>`,
-    `6. the matching buy-and-burn and the ledger entries`,
+    `3. buy 2x the amount in swaps the fund wallet signs, then node scripts/x402-mainnet.mjs tx open ${id} --bought <fill sig>... (or the signing page)`,
+    `4. node scripts/x402-mainnet.mjs preflight ${id}`,
+    `5. the scheduled auto run pays it, then burns the reserve with its memo (or: pay ${id}, then reserve-burn ${id}, with --payout-key <file> --sponsor-key <file>)`,
   ].join('\n'));
   return 0;
 }

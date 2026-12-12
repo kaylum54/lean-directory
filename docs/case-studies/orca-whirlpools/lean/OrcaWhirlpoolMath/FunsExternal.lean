@@ -53,10 +53,11 @@ def I32.Insts.CoreConvertTryFromI128TryFromIntError.try_from
     Visibility: public -/
 @[rust_fun
   "core::fmt::{core::fmt::Formatter<'a>}::debug_c_like_enum_write_str"]
-axiom core.fmt.Formatter.debug_c_like_enum_write_str
+def core.fmt.Formatter.debug_c_like_enum_write_str
   :
   core.fmt.Formatter → Str → Std.Usize → Result ((core.result.Result Unit
-    core.fmt.Error) × core.fmt.Formatter)
+    core.fmt.Error) × core.fmt.Formatter) :=
+  fun f _ _ => Aeneas.Std.Result.ok (.Ok (), f)
 
 /-- [core::num::error::{impl core::fmt::Debug for core::num::error::TryFromIntError}::fmt]:
     Source: '/rustc/library/core/src/num/error.rs', lines 8:9-8:14
@@ -64,10 +65,11 @@ axiom core.fmt.Formatter.debug_c_like_enum_write_str
     Visibility: public -/
 @[rust_fun
   "core::num::error::{core::fmt::Debug<core::num::error::TryFromIntError>}::fmt"]
-axiom core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt
+def core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt
   :
   core.num.error.TryFromIntError → core.fmt.Formatter → Result
-    ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter)
+    ((core.result.Result Unit core.fmt.Error) × core.fmt.Formatter) :=
+  fun _ f => Aeneas.Std.Result.ok (.Ok (), f)
 
 /-- [core::num::{i32}::abs]:
     Source: '/rustc/library/core/src/num/int_macros.rs', lines 3744:8-3744:38; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 437:4-456:5

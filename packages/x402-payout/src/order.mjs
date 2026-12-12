@@ -9,8 +9,16 @@ export const MAINNET = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 export const VERDICT_DOMAIN = 'lean-directory-verdict-v2\n';
 export const MAX_TIMEOUT_SECONDS = 60;
 
-// b-rehearsal: Kay's one small mainnet rehearsal through the same path (docs/bounties/PAYOUTS.md).
-const BOUNTY_RE = /^b-(\d{3}|rehearsal)$/;
+// Operational self-tests of the payout rail (fund policy, 12 Dec 2026) through the same path (docs/bounties/PAYOUTS.md):
+// b-rehearsal, then b-rehearsal-2 to b-rehearsal-99. BOUNTY_ID is the pattern source the Worker route and facilitator share.
+export const BOUNTY_ID = 'b-(?:\\d{3}|rehearsal(?:-[2-9]|-[1-9][0-9])?)';
+const SELF_TEST_RE = /^b-rehearsal(-[2-9]|-[1-9][0-9])?$/;
+export const isSelfTest = (id) => typeof id === 'string' && SELF_TEST_RE.test(id);
+// The only wallets a self-test may pay (fund policy: "to a wallet the fund controls"): the fund wallet and the rehearsal
+// wallet b-rehearsal paid. A self-test's payTo is typed by hand, never read from GitHub, so it is pinned here.
+export const SELF_TEST_WALLETS = ['9tcoiUim24CRXkuNNziNU8S9pF9oANA2uV5Xs1Lu1vQu', '7MkmneqwSrgyX1a4gVPHpg17hMZMmRniuj8sC2CbzUcy'];
+export const selfTestWalletOk = (payTo) => SELF_TEST_WALLETS.includes(payTo);
+const BOUNTY_RE = new RegExp(`^${BOUNTY_ID}$`);
 const SHA_RE = /^[0-9a-f]{64}$/;
 const ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const AMOUNT_RE = /^[1-9]\d{0,19}$/;
@@ -32,8 +40,8 @@ export function checkVerdictShape(v) {
   if (typeof v.proofUrl !== 'string' || !/^https:\/\//.test(v.proofUrl)) bad('proofUrl');
   if (!/^[0-9a-f]{40}$/.test(v.commit)) bad('commit');
   for (const k of ['accountCreatedAt', 'checkedAt', 'pushedAt']) if (typeof v[k] !== 'string' || Number.isNaN(Date.parse(v[k]))) bad(k);
-  // The rehearsal has no pull request or solver account: pr and userId are 0 there and only there.
-  const min = v.bounty === 'b-rehearsal' ? 0 : 1;
+  // A self-test has no pull request or solver account: pr and userId are 0 there and only there.
+  const min = isSelfTest(v.bounty) ? 0 : 1;
   for (const k of ['pr', 'userId']) if (!Number.isSafeInteger(v[k]) || v[k] < min) bad(k);
   if (typeof v.login !== 'string' || !/^[A-Za-z0-9-]{1,39}$/.test(v.login)) bad('login');
   return v;
@@ -86,7 +94,7 @@ export function paymentRequiredFor(v, feePayer, url, error) {
   return {
     x402Version: 2,
     ...(error ? { error } : {}),
-    resource: { url, description: v.bounty === 'b-rehearsal' ? `b-rehearsal, an operational self-test of the payout rail, not a bounty. Its "proof" (sha256 ${v.proofSha256}) is a stand-in, not a Lean proof: for the 12 Dec 2026 self-test, the repository's LICENSE file at commit c9c1ec5.` : `Lean proof for bounty ${v.bounty} (sha256 ${v.proofSha256})`, mimeType: 'text/plain' },
+    resource: { url, description: v.bounty === 'b-rehearsal' ? `b-rehearsal, an operational self-test of the payout rail, not a bounty. Its "proof" (sha256 ${v.proofSha256}) is a stand-in, not a Lean proof: for the 12 Dec 2026 self-test, the repository's LICENSE file at commit c9c1ec5.` : isSelfTest(v.bounty) ? `${v.bounty}, an operational self-test of the payout rail, not a bounty. Its "proof" (sha256 ${v.proofSha256}) is a stand-in, not a Lean proof: ${v.proofUrl}.` : `Lean proof for bounty ${v.bounty} (sha256 ${v.proofSha256})`, mimeType: 'text/plain' },
     accepts: [requirementsFor(v, feePayer)],
   };
 }

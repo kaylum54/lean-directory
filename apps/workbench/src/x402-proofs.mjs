@@ -3,10 +3,10 @@
 // PAYOUT.txt address, amount = the bounty's reward). With one: the facilitator settles it, then the proof is served.
 // Only hashes in the signed verdict file are served; the route is off (404) until every X402_* var is set.
 import {
-  verifyVerdict, paymentRequiredFor, requirementsFor, sameJson, encodeHeader, decodeHeader, sha256Hex, mainnetOff,
+  verifyVerdict, paymentRequiredFor, requirementsFor, sameJson, encodeHeader, decodeHeader, sha256Hex, mainnetOff, BOUNTY_ID,
 } from '../../../packages/x402-payout/src/order.mjs';
 
-const ROUTE = /^\/x402\/proofs\/(b-\d{3}|b-rehearsal)\/([0-9a-f]{64})(?:\/(\d{1,9}))?$/;
+const ROUTE = new RegExp(`^/x402/proofs/(${BOUNTY_ID})/([0-9a-f]{64})(?:/(\\d{1,9}))?$`);
 const EXPOSE = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'PAYMENT-REQUIRED, PAYMENT-RESPONSE' };
 const json = (body, status, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...EXPOSE, ...headers } });

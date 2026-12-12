@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { unexplained } from "../registry/fund-rules.mjs";
+import { isSelfTest } from "../packages/x402-payout/src/order.mjs";
 import { decodeBase58, encodeBase58, isOnCurve } from "../packages/mint-proof/src/index.mjs";
 
 export const FUND = {
@@ -38,6 +39,11 @@ export function pumpInstructions(logs) {
 /** createAddressWithSeed(base, seed, owner): sha256(base || seed || owner), as the System Program derives it. */
 export const seededAddress = (base, seed, owner = TOKEN_2022) =>
   encodeBase58(createHash("sha256").update(Buffer.concat([decodeBase58(base), Buffer.from(seed, "utf8"), decodeBase58(owner)])).digest());
+
+/** The ids whose accounts the scan reads: every bounty that has been or may be opened, b-rehearsal, and each later
+ *  self-test (b-rehearsal-2 to -99) once the public spends ledger names it (open records its fills there first). */
+export const ledgerIds = (bounties, entries) => [...new Set([...bounties.filter((b) => b.status !== "upcoming").map((b) => b.id), "b-rehearsal",
+  ...entries.map((e) => e.bounty).filter(isSelfTest)])];
 
 /** Each bounty's reward account and payout burn account (packages/x402-payout/src/fund.mjs), keyed by address. The
  *  payout is signed by the payout key and the sponsor and never touches the wallet, so the scan reads these too. */
@@ -189,8 +195,7 @@ async function main() {
     }
     throw new Error(`${method} returned nothing after 8 tries: ${JSON.stringify(params).slice(0, 120)}`);
   };
-  // Every bounty that has been or may be opened, plus Kay's mainnet rehearsal.
-  const ids = [...JSON.parse(readFileSync("registry/bounties.json", "utf8")).bounties.filter((b) => b.status !== "upcoming").map((b) => b.id), "b-rehearsal"];
+  const ids = ledgerIds(JSON.parse(readFileSync("registry/bounties.json", "utf8")).bounties, JSON.parse(readFileSync("registry/fund-spends.json", "utf8")).entries);
   // The payout sponsor (X402_FEE_PAYER in apps/workbench/wrangler.jsonc), once it is set.
   const sponsors = sponsorsFrom(readFileSync("apps/workbench/wrangler.jsonc", "utf8"));
   const f = { ...FUND, accounts: bountyAccounts(ids), sponsors };
