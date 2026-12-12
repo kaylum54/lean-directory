@@ -194,6 +194,20 @@ test('forbidden: ordinary proof text passes', () => {
   assert.match(bad(B1.statement), /sorry/); // the published statement itself is not a proof
 });
 
+// A statement the forbidden scan refuses can never be claimed: a proof must contain the header verbatim, and the scan
+// reads raw text. Ordinary Solana identifiers and prose collide with the word list (nativeMint matches \bnative\w*, a docstring
+// mentioning a partial fill matches \bpartial\b), so every published statement, proved trivially, must scan clean.
+test('every published statement passes the forbidden scan, so a proof containing it can pass', () => {
+  for (const b of BOUNTIES.bounties.filter((x) => x.statement != null)) {
+    assert.deepEqual(scanForbidden(proved(b.statement)), [], `${b.id}: its own statement trips the forbidden scan`);
+  }
+  // The traps this guards against: an ordinary identifier and ordinary prose in a statement.
+  const trap1 = 'import Demo\ntheorem Demo.transfer_ok (m : Mint) (h : m = nativeMint) : True := by\n  sorry';
+  assert.match(scanForbidden(proved(trap1)).map((p) => p.text).join(), /nativeMint/);
+  const trap2 = 'import Demo\n/-- A partial fill never overpays. -/\ntheorem Demo.fill_ok : True := by\n  sorry';
+  assert.match(scanForbidden(proved(trap2)).map((p) => p.text).join(), /partial/);
+});
+
 // ---- (g) payout
 
 const wallet = () => {
