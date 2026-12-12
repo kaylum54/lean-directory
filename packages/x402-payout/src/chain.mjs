@@ -21,8 +21,16 @@ function snapshot(svm, keys) {
   });
 }
 /** Same shape as rpcChain: [{ address, mint, owner, pre, post }] for every token account the transaction touched. */
-const tokenBalancesOf = (keys, pre, post) => keys.map((address, i) => (pre[i].tok || post[i].tok
-  ? { address, mint: (post[i].tok ?? pre[i].tok).mint, owner: (post[i].tok ?? pre[i].tok).owner, pre: pre[i].tok?.amount ?? 0n, post: post[i].tok?.amount ?? 0n } : null)).filter(Boolean);
+const tokenBalancesOf = (keys, pre, post) => keys.flatMap((address, i) => joinBalance(address, pre[i].tok, post[i].tok));
+/**
+ * One row per (account, mint). An account closed and recreated under another mint in the same transaction is two rows,
+ * the old mint going to 0 and the new one coming from 0: joined into one, it hid the tokens it received.
+ */
+export const joinBalance = (address, a, b) => {
+  const row = (x, pre, post) => ({ address, mint: x.mint, owner: x.owner ?? null, pre, post });
+  if (a && b && a.mint !== b.mint) return [row(a, a.amount, 0n), row(b, 0n, b.amount)];
+  return a || b ? [row(b ?? a, a?.amount ?? 0n, b?.amount ?? 0n)] : [];
+};
 const recorded = new WeakMap();
 
 export function litesvmChain(svm) {
@@ -94,8 +102,19 @@ export function rpcChain(url) {
     async rentExempt(size) { return rpc.getMinimumBalanceForRentExemption(BigInt(size)).send(); },
     async getBalance(address) { return (await rpc.getBalance(address, { commitment: 'confirmed' }).send()).value; },
     async blockHeight() { return rpc.getBlockHeight({ commitment: 'confirmed' }).send(); },
-    /** The address's recent signatures (newest first, up to 100; failed ones dropped). */
-    async signaturesFor(address) { return (await rpc.getSignaturesForAddress(address, { limit: 100, commitment: 'confirmed' }).send()).filter((x) => !x.err).map((x) => x.signature); },
+    /** The address's signatures, newest first, failed ones dropped: every page, so later transactions cannot push one out. */
+    async signaturesFor(address) {
+      const out = [];
+      // Up to 100 pages (100,000 signatures, about 0.5 SOL of spam); per-bounty accounts hold a handful.
+      for (let before, page = 0; page < 100; page++) {
+        const got = await rpc.getSignaturesForAddress(address, { limit: 1000, commitment: 'confirmed', ...(before ? { before } : {}) }).send();
+        out.push(...got.filter((x) => !x.err).map((x) => x.signature));
+        if (got.length < 1000) return out;
+        before = got.at(-1).signature;
+      }
+      // A cut history would read as "no burn" or "no payout": refuse instead of answering from part of it.
+      throw new Error(`${address} has more than 100,000 signatures: its history was not read to the end; a human checks it`);
+    },
     async txStatus(sig) {
       const t = await rpc.getTransaction(sig, { commitment: 'confirmed', maxSupportedTransactionVersion: 1, encoding: 'json' }).send();
       if (!t) return { found: false };
@@ -109,7 +128,10 @@ export function rpcChain(url) {
         found: true, err: m.err ? JSON.stringify(m.err, (_, x) => (typeof x === 'bigint' ? String(x) : x)) : null, logs: m.logMessages ?? [],
         feePayerDelta: BigInt(m.preBalances[0]) - BigInt(m.postBalances[0]), fee: BigInt(m.fee),
         balances: keys.map((address, i) => ({ address, pre: BigInt(m.preBalances[i]), post: BigInt(m.postBalances[i]) })),
-        tokenBalances: idx.map((i) => { const a = at(m.preTokenBalances, i); const b = at(m.postTokenBalances, i); return { address: keys[i], mint: (b ?? a).mint, owner: (b ?? a).owner ?? null, pre: BigInt(a?.uiTokenAmount.amount ?? 0), post: BigInt(b?.uiTokenAmount.amount ?? 0) }; }),
+        tokenBalances: idx.flatMap((i) => {
+          const tb = (x) => x && { mint: x.mint, owner: x.owner ?? null, amount: BigInt(x.uiTokenAmount.amount) };
+          return joinBalance(keys[i], tb(at(m.preTokenBalances, i)), tb(at(m.postTokenBalances, i)));
+        }),
       };
     },
     async getAccount(address) {

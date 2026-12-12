@@ -1,16 +1,16 @@
 # Bounty payouts over x402
 
-Phase 2 of the core track: each open bounty is a standing purchase order, and the fund buys the first passing proof over x402. Proved on devnet (10 and 11 Dec 2026) and run once on mainnet as a self-test (12 Dec 2026). Code: `packages/x402-payout`, Worker routes `apps/workbench/src/x402-proofs.mjs` and `/x402/facilitator` (`packages/x402-payout/src/facilitator.mjs`), mainnet steps `scripts/x402-mainnet.mjs`, signing `scripts/sign-verdict.mjs`. Policy: `registry/fund-policy.md` rules 2 to 6.
+Phase 2 of the core track: each open bounty is a standing purchase order, and the fund buys the first passing proof over x402. Proved on devnet (10 to 12 Dec 2026) and run once on mainnet as a self-test (12 Dec 2026). Code: `packages/x402-payout`, Worker routes `apps/workbench/src/x402-proofs.mjs` and `/x402/facilitator` (`packages/x402-payout/src/facilitator.mjs`), mainnet steps `scripts/x402-mainnet.mjs`, signing `scripts/sign-verdict.mjs`. Policy: `registry/fund-policy.md` rules 2 to 6.
 
 ## Flow
 
-1. **Open.** The vault creates the bounty's reward account, approves the payout key as its delegate for exactly the reward, and buys the reward into it (`reward_buy` row).
+1. **Open.** The fund buys twice the reward first (rule 5 as amended 12 Dec 2026). In one transaction the fund wallet creates the bounty's reward account, moves the reward into it and approves the payout key as its delegate for exactly the reward; and creates the bounty's burn reserve with the ImmutableOwner extension, locks its close authority to the incinerator `1nc1nerator11111111111111111111111111111111` (so nobody can ever close or reuse it), moves the same amount into it and approves the payout key as its delegate for exactly that amount (`reward_buy` row with a `burn_reserve` leg).
 2. **Pass.** CI passes a pull request (gate and audit jobs). Kay reviews it and signs a verdict on his own machine with `scripts/sign-verdict.mjs`, which reads everything it signs from GitHub's API (never from CI artifacts): bounty, proof sha256, PAYOUT.txt address, mint, amount, network, commit, `pushedAt` (the first check suite GitHub created for the head commit, not the commit date), and the solver's GitHub user id, login, account creation time and pull request number. The signed verdict goes into `registry/bounty-verdicts.json`.
 3. **Offer.** `GET /x402/proofs/<bounty>/<proof-sha256>` answers HTTP 402 with an x402 v2 `PAYMENT-REQUIRED` header: scheme `exact`, network the Solana CAIP-2 id, asset the $LDR mint, payTo the PAYOUT.txt address, amount the reward, `extra.feePayer` the fund's facilitator, `extra.memo` = `ldr:<bounty>:<proof-sha256>`. Only hashes with a verdict that verifies under the checker key are served; anything else is 404.
 4. **Pay.** The payout agent only talks to the pinned Worker origin. It checks the verdict, PAYOUT.txt and the bounty, then compares every field of the 402 with the order it builds itself. Then, under the state lock (one payout at a time, across processes): not paid or in flight, the verdict is the policy winner for the bounty (`pickWinner` in `scripts/check-bounty.mjs`: earliest `pushedAt` among eligible solvers, rule 3; accounts under 30 days old skipped, rule 10; a solver paid 3 times in 7 days queued, rule 8; only the beta cohort when a cohort is set), so an ineligible earlier proof never blocks the winner, the caps hold (counting in-flight payouts), the reward and allowance are on chain, and payTo is a wallet (not an account owned by a program). It creates the solver's token account (x402 `exact` does not), records the payout as pending, signs a TransferChecked from the reward account with the memo, and sends it as `PAYMENT-SIGNATURE`.
 5. **Settle.** The Worker forwards the payment to the fund's facilitator (`/settle`). The facilitator first applies the fund's sponsor policy ($LDR only, no split legs, transfer authority = the payout key), then runs the official `@x402/svm` checks (fee payer isolation, compute budget, mint, destination ATA, exact amount, memo, simulation, duplicate cache), adds its fee payer signature and sends it. The Worker returns the proof with `PAYMENT-RESPONSE`. When settlement fails, the Worker still passes the facilitator's response on, so a broadcast signature (`settlement_pending`) reaches the agent.
 6. **Confirm.** Only after a successful settlement with a signature, the agent confirms on chain that the transaction landed without error, carries the memo, and, by that transaction's own token balances, lowered the reward account and raised the recipient's account by exactly the reward; then it records the bounty as paid (`payout` row). A refusal clears the pending record only when it certainly came before broadcast (the Worker's own check, the sponsor policy, or the facilitator's `invalid_*` verification) and the chain shows the allowance untouched. Anything else (`settlement_pending`, a 5xx, no response) keeps it pending with the signature and the blockhash's last valid height, and `reconcile(bounty)` resolves it from the chain later: paid, cleared once nothing can land any more, or left for a human.
-7. **Buy and burn.** The fund buys the same number of $LDR into that payout's own burn account and burns exactly its balance, which must equal the reward (`burn_account`, `buy` and `burn` rows).
+7. **Burn.** The payout key, as the burn reserve's delegate, burns exactly the amount paid, with the memo `ldr-burn:<bounty>:<proof-sha256>` signed by the payout key in the same transaction; the sponsor pays the fee (`delegate_burn` row). That confirmed burn is the record that the burn is done; Token-2022 clears the allowance, so it cannot happen twice. The auto agent does this after each confirmed payout. Bounties opened before the amendment keep the old step: the fund buys the same amount into the burn account after the payout and the fund wallet burns it (`burn_account`, `buy` and `burn` rows).
 
 ## Keys and accounts
 
@@ -18,8 +18,8 @@ Phase 2 of the core track: each open bounty is a standing purchase order, and th
 |---|---|---|
 | Vault (mainnet: the fund wallet or its Squads vault) | owns every reward account; on devnet also the stand-in mint authority | everything; never online in the agent on mainnet |
 | Reward account, one per bounty | the reward, at `createAccountWithSeed(vault, "lean-bounty:<id>", Token-2022)`, so anyone can derive and audit it | |
-| Burn account, one per payout | the matching buy, at `createAccountWithSeed(vault, "lean-burn:<id>", Token-2022)`; after the burn its close authority is set to `1nc1nerator11111111111111111111111111111111` as the on-chain "burned" mark | |
-| Payout key (hot) | no SOL, no tokens; only a delegate allowance on each open reward account | move at most the open bounties' allowances, to any address |
+| Burn reserve, one per bounty | the matching buy, at `createAccountWithSeed(vault, "lean-burn:<id>", Token-2022)`; since 12 Dec 2026 made at open with the ImmutableOwner extension, its close authority locked to the incinerator by the fund wallet, funded with the reward and the payout key its delegate for exactly that amount | |
+| Payout key (hot) | no SOL, no tokens; a delegate allowance on each open reward account and each armed burn reserve | move at most the open bounties' allowances and their burn reserves (2x each reward), to any address. It cannot close an account or change any authority. The agent refuses to call a moved, revoked or memo-less reserve burned, and says the key is compromised |
 | Sponsor (facilitator fee payer) | SOL for fees and recipient token-account rent | spend its own SOL; never appears in a payment's instructions |
 | Checker key (Ed25519) | signs verdicts | make the Worker offer a fake pass; the agent's own checks (bounty table, PAYOUT.txt, caps) and a human in the beta still stand between that and a payment |
 
@@ -53,7 +53,23 @@ The task asked to model the Squads v4 spending limit if feasible. A Squads spend
 
 The buyer is an interface, `buy({ amount, into }) -> { sig }`. On devnet there is no market for the stand-in mint, so the devnet buyer mints the amount (the vault is the stand-in's mint authority). The mainnet buyer is swaps the fund wallet signs itself (Jupiter or pump.fun, several spread over 12 to 24 hours, rule 5), filling into the vault's own $LDR account; it is a stub that throws, and Kay signs those swaps. Not a Jupiter Recurring order: its fills are executed by Jupiter's keeper from the order's escrow, so they would not show the fund wallet paying and receiving in one transaction, and `--bought` refuses them.
 
-`buyForBurn` buys into the payout's burn account and is idempotent from chain state: it buys only the shortfall (at most three times), does nothing once the account carries the burned mark, and refuses if the account holds more than the reward. `burnBought` burns exactly the account's balance, refuses unless it equals the reward, and sets the burned mark in the same transaction, so a re-run after a confirmation timeout never buys or burns twice. The burn can never reach $LDR the fund holds elsewhere (for example a withdrawn bounty's reward). Size the mainnet swaps for one burn account at a time: extra $LDR stays in the vault for a later burn, and each fill backs one bounty only.
+`buyForBurn` buys into the payout's burn account and is idempotent from chain state: it buys only the shortfall (at most three times), does nothing once the account carries the burned mark, and refuses if the account holds more than the reward. `burnBought` burns exactly the account's balance, refuses unless it equals the reward, and sets the burned mark in the same transaction, so a re-run after a confirmation timeout never buys or burns twice. The burn can never reach $LDR the fund holds elsewhere (for example a withdrawn bounty's reward). Size the mainnet swaps for one burn account at a time: extra $LDR stays in the vault for a later burn, and each fill backs one bounty only. This is the old rule 5, for bounties opened before 12 Dec 2026.
+
+## Auto payouts (12 Dec 2026)
+
+`node scripts/x402-mainnet.mjs auto --payout-key <file> --sponsor-key <file>` is one run of the payout agent (`packages/x402-payout/src/auto.mjs`), scheduled every 5 minutes on the operator's machine. Each run:
+
+1. Refuses and exits 1 unless both switches in the agent's settings are on (`mainnetEnabled` and `auto`), the key files match `X402_PAYOUT_PUBKEY` and `X402_FEE_PAYER`, and no other run holds `<state>.auto.lock` (created with `wx`, holding the run's pid; a lock whose pid is no longer a running process is removed and retaken; the payout state lock `<state>.lock` works the same way).
+2. Reconciles every pending payout from the chain.
+3. For each open bounty with a `reward_ldr` that has a verdict signed by the checker key and served by the Worker, and is not paid: runs the full preflight plus `burn_reserve` (the burn reserve has the ImmutableOwner extension, its close authority is the incinerator, it holds the reward and the payout key is its delegate for exactly that amount). Any failed check is a refusal, and nothing is signed. Otherwise it calls the same `pay` as the manual command, with the verdict's `payTo` as the only accepted recipient, under the same state lock, caps and once-per-bounty checks. A verdict file without a `verdicts` list is a refusal.
+4. For each confirmed payout in the agent state without a `burned` record: reads the paid amount from the payout transaction on chain; if the reserve is still armed, burns exactly that amount with the memo (payout key signs, sponsor pays the fee) and records `burned[<bounty>]`. If the allowance is gone, it reads the reserve's whole history for this bounty's burn: a successful BurnChecked that lowered the reserve by exactly the paid amount, in which no $LDR account rose, carrying the memo. Found, it records that signature and burns nothing (a burn that landed before its record was written). Not found, it refuses and records nothing: the payout key moved, revoked or burned the reserve some other way, so it must be treated as compromised. A crash between pay and burn leaves `paid` without `burned`, so the next run burns. For a bounty under the old rule 5 it records the fund wallet's own burn once that is on chain, and otherwise refuses.
+5. Logs every payout, burn, refusal and error to `auto.log` beside the agent state and to the console, and exits 1 if anything was refused or failed.
+
+Refused shapes, each logged: a bounty opened before the amendment (no armed reserve: burn it by hand with `tx fund-burn` and `tx burn`), a 402 that differs from the signed order, an amount over either cap, a payTo that is not a wallet.
+
+To pause, the operator turns `auto` off: every run then refuses at once, logs it and exits 1, and nothing is read or signed.
+
+On /fund each bounty then shows a `Bounty account opened` row (the open, with the reserve as a `Burn reserve set aside` leg), a `Bounty paid (x402)` row and a `$LDR burned by the payout key` row.
 
 ## Ledger rows
 
@@ -82,12 +98,60 @@ Found on devnet: the official client's 20,000 compute-unit limit is too low for 
 
 Found in self-review: the facilitator signs as fee payer for any valid `exact` payment, so without a policy anyone could make the fund's sponsor pay their fees (and, with split legs, token-account rent). The fund's facilitator now sponsors only payments in the $LDR mint, without split legs, whose transfer authority is the payout key.
 
-Money review (tests in `test/review-x402.test.mjs`): F1 to F9 are fixed as described in the sections above.
+Money reviews: F1 to F9 of the first review are fixed as described in the sections above; the auto payout reviews' findings each have a regression test in `packages/x402-payout/test`.
 
 ## Devnet run b-904, 11 Dec 2026
 
 The full path again after the mainnet work and the external audit fixes, with the same devnet keys: the facilitator is the Worker route code (`handleWorkerFacilitator`), the verdict is v2 with solver fields, and the mint passed `checkMintForRail`. Report: `packages/x402-payout/devnet/run-b-904.json`. Payout `5QseWN51efLTchoJbJtVfYhts5bkR2TijsV9LPG6KcU1FAVFyJdgpufot7dpo8PepNKxWeZkDbyZAE38Xm8vKEHQ` (memo `ldr:b-904:e4dfb416...`, 30,047 CU, sponsor spend 782,351 lamports with the solver token account), burn `4AiM44ffjjvbWTJQ3Eb9nY32rGNyJ8ovCgDgG1xwdbZzaFXdBxWzBjmtSQigWspgS2e3cjKpaCuwxSbteXgpLHLj`. After: solver 1000000000, reward account 0, allowance 0, supply 1000000000. The public devnet RPC rate-limited the confirmation (HTTP 429), so the facilitator answered `settlement_pending`: the agent kept the payout pending with its signature, `devnet-run.mjs reconcile` found it on chain and recorded it as paid, and the re-run finished the buy and burn. New refusal: a payment asking the sponsor for 200,000 compute units (`compute_limit_outside_fund_policy`). The replayed-payload check did not run in this pass (the payload was not kept across the reconcile); b-903 and the LiteSVM tests cover it.
 
+## Devnet run b-905, auto payouts, 12 Dec 2026
+
+The amended flow end to end with a stand-in mint and the same devnet keys: the private devnet harness, which also passes the open through the signing page's checks. Report: `packages/x402-payout/devnet/run-b-905.json`. Stand-in swap (the vault pays SOL and gets 2x the reward, through the memo program as the swap program) `5zM8EUNnJEunGKxzzfrT7LFw6fLjmRgkZreRaFzHzM2v6vuSDnZekAh1GbFba56pMFMjqcBt91RQ2bT2t7WFivdC`; open, built by `stepInstructions`, passed by the signing page's `reviewTx`, signed by the vault key, `25nuvSFSDoEtKx25WqByDapYSMxwKG1g8PSKbQ7pSYrm3P4XQGb3GbFECzsNR2gjyrLG47vFb5AkiAJTAUncssf1`. Then `autoRun` itself: refused with `auto` false, refused a 402 naming another payTo, refused over `caps.perBounty`, nothing moved. The first paying run broadcast the payout and then hit the public RPC's HTTP 429, so it kept the payout pending and exited 1; the next run reconciled it from the chain as paid and burned the reserve. Payout `3WoRB8XszhNb6KatRuhJqH6xngLT5c3HEF6wE2isoBCueupZbAtZCbBNbjNGqwDkeeCnogk915j6N6ZnrafG9AEb`, burn by the payout key (the design before the burn reserve took its final shape: the payout key then held the close authority and set the mark) `3vzC4HuV42KDw39US2pFAQcdXvq3y8TPnaFE9ZA37qnXs6CqdpCFZMAs7avUixwyecgCa9aqgWUEuH7bWWN1mixF`. A further run did nothing and exited 0. After: solver 1000000000, reward account 0 with allowance 0, burn account 0 with no delegate and close authority `1nc1nerator11111111111111111111111111111111`, supply 1000000000 (2x minted, 1x paid, 1x burned).
+
+## Devnet run b-906, final burn reserve, 12 Dec 2026
+
+The flow as it stands, run with a stand-in mint and the same devnet keys and the same private harness. Report: `packages/x402-payout/devnet/run-b-906.json`.
+
+The stand-in swap was `4j6WK7UVMg6n21AuxaEc63tepZN7Zb2N8NmeNLjCvvnjiag9J5s3HCRSW8xmjxKwQYLazQCzDHaZAEf9EiTHEdug`. The open was `3tSk9jSTfdoM1tjfScU4V52yXx4jvqjein4C5ffRZWu5TAontMFVr9kDXtsXAYBNRV9cCUSKpU6zqRppvUYFV2cK`: `stepInstructions` built it and the signing page's `reviewTx` passed it. It made the reward account and a burn reserve that is:
+
+- 170 bytes, with ImmutableOwner;
+- given a close authority the vault locked to the incinerator;
+- funded and approved.
+
+Then `autoRun`, run by run:
+
+1. Refused with `auto` off.
+2. Refused a 402 that named another payTo.
+3. Two runs refused on the public RPC's HTTP 429. The cap refusal therefore did not run on devnet; the tests cover it.
+4. The next run paid `3TfeL5XqotPWYRYfGB6MzSA3MPSxXt9udYuApgsG3WEXjS1YY1aVPDFM4FgJ3Xu6paSi5KDhRazZbEWuqWAbpYi9`, then burned `2czP5Ck4BdVpfUHe7U57i9fzJbvcLTPfua1ikWWnWDtokGJyoA7iCrCTvByLV9bFKXXKuGnTSAnwhN3rH1wimphq` as the payout key, with memo `ldr-burn:b-906:87d81c93...`.
+5. A further run did nothing and exited 0.
+
+State after the runs:
+
+| Account | State |
+|---|---|
+| Solver | 1000000000 |
+| Reward account | 0, allowance 0 |
+| Burn reserve | 0, no delegate; still 170 bytes with ImmutableOwner and close authority `1nc1nerator11111111111111111111111111111111` |
+| Supply | 1000000000 (2x minted, 1x paid, 1x burned) |
+
+## Devnet run b-907, after the review fixes, 12 Dec 2026
+
+The same flow on the code after the review fixes. Report: `packages/x402-payout/devnet/run-b-907.json`.
+
+| Step | Transaction |
+|---|---|
+| Open | `3qVpZSFNMZXXx2ytWUnF1Dy4RYg4KQzcb1stsW5gMivAfZJi2EC3XrsBAcM5cFHxaiAMAampsEXJN7Rq9ermAjYK` |
+| Payout | `2XhyTbUxVZHhKuK6UYFr7zpCLFrBxCtiPfmDV3y4PRCki5n8VdsXop96aJk4baYVpWhkbig8SxJw82VNFHMd67jX` |
+| Burn, with memo `ldr-burn:b-907:0233ab08...` | `vRebXF79WHtCZ824uxhjUKjKbwwMLnxA2vymdjRRTxPsGeYwyUjm7YH8XPAwez3KHpmUPkWcSRuLcQBG1gh4JuB` |
+
+This run hit a lost confirmation for real. The burn landed while the public RPC answered HTTP 429, so that run refused and exited 1. The next run read the reserve's history from the devnet RPC and found the burn: a BurnChecked of exactly the payout, carrying the memo, with no $LDR account rising. It recorded the burn without burning again. A further run did nothing and exited 0.
+
+After the runs:
+- The solver held 1000000000.
+- The reserve held 0 and had no delegate. It was still 170 bytes, with ImmutableOwner and close authority `1nc1nerator11111111111111111111111111111111`.
+- Supply was 1000000000.
+
 ## Mainnet
 
-The rail made its first mainnet payout on 12 Dec 2026: an operational self-test (`b-rehearsal`) that paid 1 $LDR to a wallet the fund controls, followed by the matching buy and burn. Every transaction is listed on [/fund](https://lean.directory/fund). Mainnet payouts stay off between runs: the Worker routes, the payout agent and a passing preflight must all allow them. The fund wallet `9tcoiUim24CRXkuNNziNU8S9pF9oANA2uV5Xs1Lu1vQu` signs its own steps; no key that can move fund money runs unattended.
+The rail made its first mainnet payout on 12 Dec 2026: an operational self-test (`b-rehearsal`) that paid 1 $LDR to a wallet the fund controls, followed by the matching buy and burn. Every transaction is listed on [/fund](https://lean.directory/fund). Mainnet payouts are off unless the Worker routes and both of the payout agent's switches allow them, and each payout needs a passing preflight. The fund wallet `9tcoiUim24CRXkuNNziNU8S9pF9oANA2uV5Xs1Lu1vQu` signs its own steps (each opening above all) and never runs unattended. The scheduled payout agent holds only the payout key, whose reach is the allowances on the open bounties' reward accounts and burn reserves, and the sponsor key, which pays fees.

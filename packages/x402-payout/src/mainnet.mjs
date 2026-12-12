@@ -28,7 +28,7 @@ import {
 import { getCreateAccountWithSeedInstruction } from '@solana-program/system';
 import {
   TOKEN_2022_PROGRAM_ADDRESS, AuthorityType, getInitializeAccount3Instruction, getTransferCheckedInstruction, getApproveCheckedInstruction,
-  getBurnCheckedInstruction, getSetAuthorityInstruction,
+  getBurnCheckedInstruction, getSetAuthorityInstruction, getInitializeImmutableOwnerInstruction, getTokenSize,
 } from '@solana-program/token-2022';
 import { rpcChain } from './chain.mjs';
 import {
@@ -76,7 +76,7 @@ export function loadSettings({ root = ROOT } = {}) {
     vault: VAULT, mint: LDR_MINT, network: vars.X402_NETWORK ?? null, origin: vars.PUBLIC_ORIGIN ?? 'https://lean.directory',
     sponsor: vars.X402_FEE_PAYER ?? null, payout: vars.X402_PAYOUT_PUBKEY ?? null, checkerPubkey: vars.X402_CHECKER_PUBKEY ?? null,
     verdictsUrl: vars.X402_VERDICTS_URL ?? null, facilitatorUrl: vars.X402_FACILITATOR_URL ?? null,
-    caps: { perBounty: cfg.caps?.perBounty ?? null, perMonth: cfg.caps?.perMonth ?? null }, mainnetEnabled: cfg.mainnetEnabled === true,
+    caps: { perBounty: cfg.caps?.perBounty ?? null, perMonth: cfg.caps?.perMonth ?? null }, mainnetEnabled: cfg.mainnetEnabled === true, auto: cfg.auto === true,
     state: cfg.state ? cfg.state.replace(/^~(?=[/\\])/, homedir()) : null,
     bounties, rehearsal, localVerdicts, spends: join(root, 'registry', 'fund-spends.json'),
   };
@@ -175,18 +175,20 @@ export async function boughtBy(chain, sig, { vault = VAULT, mint = LDR_MINT, swa
  * runs under `<spends>.lock` (the agent state's file lock), so the CLI and the signing page never lose each other's entries.
  */
 export async function matchedBuy(chain, { spends, ...o }) {
-  if (!spends) throw new Error('the burn steps need the fund-spends ledger (registry/fund-spends.json) to record their fills');
+  if (!spends) throw new Error('open and the burn steps need the fund-spends ledger (registry/fund-spends.json) to record their fills');
   return fileState(spends).withLock(() => reserveFills(chain, { spends, ...o }));
 }
-async function reserveFills(chain, { bounty, vault = VAULT, mint = LDR_MINT, amount, bought = [], spends, swapPrograms = SWAP_PROGRAMS }) {
+async function reserveFills(chain, { bounty, vault = VAULT, mint = LDR_MINT, amount, bought = [], spends, swapPrograms = SWAP_PROGRAMS, step = 'fund-burn' }) {
   const ledger = JSON.parse(readFileSync(spends, 'utf8'));
-  // Only fills reserved for this burn (purpose "burn"); a reward buy recorded for the same bounty is not one (Neon F1).
-  const isFill = (e) => e.kind === 'buy' && e.bounty === bounty && e.purpose === 'burn';
+  // Only fills reserved for this step: purpose "open" (tx open's 2x buy, reward and burn reserve, 12 Dec 2026) or "burn"
+  // (the old rule 5's matching buy). A fill recorded for one never stands in for the other (Neon F1).
+  const purpose = step === 'open' ? 'open' : 'burn';
+  const isFill = (e) => e.kind === 'buy' && e.bounty === bounty && e.purpose === purpose;
   const mine = ledger.entries.filter(isFill).map((e) => e.sig);
   const fills = [];
   for (const sig of new Set([...mine, ...bought])) {
     const e = ledger.entries.find((x) => x.sig === sig);
-    if (e && !isFill(e)) throw new Error(`--bought ${sig} is already used: registry/fund-spends.json records it as ${e.kind}${e.bounty ? ` for ${e.bounty}` : ''}, and one buy backs one bounty's burn (fund policy rule 5)${e.kind === 'buy' && !e.bounty ? `; if it was bought for this burn, add "bounty": "${bounty}" and "purpose": "burn" to that entry` : ''}`);
+    if (e && !isFill(e)) throw new Error(`--bought ${sig} is already used: registry/fund-spends.json records it as ${e.kind}${e.bounty ? ` for ${e.bounty}` : ''}, and one buy backs one bounty's burn (fund policy rule 5)${e.kind === 'buy' && !e.bounty ? `; if it was bought for this burn, add "bounty": "${bounty}" and "purpose": "${purpose}" to that entry` : ''}`);
     fills.push({ sig, got: await boughtBy(chain, sig, { vault, mint, swapPrograms }), recorded: !!e });
   }
   const got = fills.reduce((n, x) => n + x.got, 0n);
@@ -196,57 +198,106 @@ async function reserveFills(chain, { bounty, vault = VAULT, mint = LDR_MINT, amo
   const fresh = fills.filter((x) => !x.recorded);
   if (fresh.length) {
     const date = new Date().toISOString().slice(0, 10);
-    ledger.entries.push(...fresh.map((x) => ({ sig: x.sig, date, kind: 'buy', bounty, purpose: 'burn', tokens: String(x.got), what: `Matched buy for ${bounty}'s burn: a swap that bought ${x.got} raw $LDR into the fund wallet.`, receipt: null })));
+    ledger.entries.push(...fresh.map((x) => ({ sig: x.sig, date, kind: 'buy', bounty, purpose, tokens: String(x.got), what: step === 'open'
+      ? `Reward and matched buy for ${bounty} (fund policy rule 5, as amended 12 Dec 2026): a swap that bought ${x.got} raw $LDR into the fund wallet before the bounty opened (tx open).`
+      : `Matched buy for ${bounty}'s burn: a swap that bought ${x.got} raw $LDR into the fund wallet.`, receipt: null })));
     writeFileSync(`${spends}.tmp`, `${JSON.stringify(ledger, null, 2)}\n`);
     renameSync(`${spends}.tmp`, spends);
   }
 }
 
 /**
+ * A burn reserve as open leaves it (fund policy rule 5 as amended 12 Dec 2026): ImmutableOwner, close authority the
+ * incinerator (never closable or recreated), at least `amount` in (dust may sit on top), and the payout key its delegate
+ * for exactly `amount`. The allowance is the one-shot cap: a burn, a transfer or a revoke all clear it.
+ */
+export const reserveReady = (acc, payout, amount) => !!acc && acc.immutableOwner && acc.closeAuthority === BURNED_MARK && acc.amount >= amount && acc.delegate === payout && acc.delegatedAmount === amount;
+const RESERVE_SPACE = getTokenSize([{ __kind: 'ImmutableOwner' }]); // 170 bytes
+const rewardReady = (acc, payout, amount) => !!acc && acc.amount >= amount && acc.delegate === payout && acc.delegatedAmount === amount;
+
+/**
  * The vault instructions for one step, from chain state, so a re-run after a partial step adds only what is missing.
- *   open:      create the reward account (if missing), move exactly the reward from the vault's $LDR account into it,
- *              approve the payout key as delegate for exactly the reward. One transaction, so the allowance and the
- *              balance can never disagree.
- *   fund-burn: create the payout's burn account (if missing) and move exactly the reward into it, once the matching
- *              buy is proven (matchedBuy above).
- *   burn:      burn exactly the payout amount (dust anyone sent stays) and set the burned mark; also needs the matched buy.
+ *   open:      (fund policy rule 5 as amended 12 Dec 2026) once fills that bought 2x the reward are proven (matchedBuy),
+ *              in one transaction: create the reward account (if missing), move exactly the reward into it, approve the
+ *              payout key for exactly the reward; then the burn reserve, whole: create the 170-byte burn account,
+ *              ImmutableOwner, initialize, lock its close authority to the incinerator (nobody can ever close or recreate
+ *              it), move exactly the reward in, approve the payout key for exactly that. After the payout the auto agent
+ *              burns it as delegate with a memo ldr-burn:<bounty>:<proof sha256> (auto.mjs). One transaction, so the
+ *              allowances and the balances can never disagree.
+ *   fund-burn, burn: the old shape (bounties opened before 12 Dec 2026): create the payout's burn account and move the
+ *              reward in once the matching buy is proven; then the vault burns exactly the payout amount (dust anyone
+ *              sent stays) and sets the close authority to the incinerator. Both refuse a burn reserve made at open.
  * A balance above the amount is dust anyone can send to these derivable addresses: it never blocks a step.
  */
 export async function stepInstructions(chain, { step, bounty, vault = VAULT, mint = LDR_MINT, payout, amount, bought = [], spends, swapPrograms = SWAP_PROGRAMS }) {
-  const matched = () => matchedBuy(chain, { bounty, vault, mint, amount, bought, spends, swapPrograms });
+  const matched = () => matchedBuy(chain, { bounty, vault, mint, amount: step === 'open' ? 2n * amount : amount, bought, spends, swapPrograms, step });
   const signer = createNoopSigner(vault); // only marks the vault as signer in the message; nothing is signed here
   const space = RENT_TOKEN_ACCOUNT;
-  const seededCreate = async (addr, seed) => [
-    getCreateAccountWithSeedInstruction({ payer: signer, newAccount: addr, baseAccount: signer, base: vault, seed, amount: await chain.rentExempt(space), space, programAddress: TOKEN_2022_PROGRAM_ADDRESS }),
-    getInitializeAccount3Instruction({ account: addr, mint, owner: vault }),
-  ];
-  // Exactly `amt` from the vault's own $LDR account; if it holds less, the buyer stub says which order to place.
-  const fromVault = async (to, amt) => {
-    const source = await ataFor(vault, mint);
+  const create = async (addr, seed, size = space) => getCreateAccountWithSeedInstruction({ payer: signer, newAccount: addr, baseAccount: signer, base: vault, seed, amount: await chain.rentExempt(size), space: size, programAddress: TOKEN_2022_PROGRAM_ADDRESS });
+  const init = (addr) => getInitializeAccount3Instruction({ account: addr, mint, owner: vault });
+  const seededCreate = async (addr, seed) => [await create(addr, seed), init(addr)];
+  // `need` from the vault's own $LDR account in all; if it holds less, the buyer stub says which order to place.
+  const source = await ataFor(vault, mint);
+  const vaultHas = async (need, to) => {
     const have = (await readTokenAccount(chain, source))?.amount ?? 0n;
-    if (have < amt) {
-      await jupiterSwapBuyer({ vault, mint }).buy({ amount: amt - have, into: to, bountyId: bounty, purpose: step === 'open' ? 'reward' : 'burn' })
-        .catch((e) => { throw new Error(`the vault's $LDR account ${source} holds ${have}, needs ${amt}.\n${e.message}`); });
+    if (have < need) {
+      await jupiterSwapBuyer({ vault, mint }).buy({ amount: step === 'open' ? 2n * amount : need - have, into: to, bountyId: bounty, purpose: step === 'open' ? 'reward' : 'burn' })
+        .catch((e) => { throw new Error(`the vault's $LDR account ${source} holds ${have}, needs ${need}.\n${e.message}`); });
     }
-    if (step === 'fund-burn') await matched();
-    return getTransferCheckedInstruction({ source, mint, destination: to, authority: signer, amount: amt, decimals: LDR_DECIMALS }, { programAddress: TOKEN_2022_PROGRAM_ADDRESS });
   };
+  const transfer = (to, amt) => getTransferCheckedInstruction({ source, mint, destination: to, authority: signer, amount: amt, decimals: LDR_DECIMALS }, { programAddress: TOKEN_2022_PROGRAM_ADDRESS });
+  const fromVault = async (to, amt) => { await vaultHas(amt, to); if (step === 'fund-burn') await matched(); return transfer(to, amt); };
+  const approve = (account) => getApproveCheckedInstruction({ source: account, mint, delegate: payout, owner: signer, amount, decimals: LDR_DECIMALS }, { programAddress: TOKEN_2022_PROGRAM_ADDRESS });
+  const short = (acc) => (acc && acc.amount >= amount ? 0n : amount - (acc?.amount ?? 0n));
   if (amount == null || amount <= 0n) throw new Error(`${bounty} has no reward_ldr yet: buy the reward first, then record reward_ldr in registry/bounties.json`);
   if (step === 'open') {
     if (!payout) throw new Error('X402_PAYOUT_PUBKEY is not set in apps/workbench/wrangler.jsonc');
     const account = await rewardAccountFor(vault, bounty);
+    const burn = await burnAccountFor(vault, bounty);
     const acc = await readTokenAccount(chain, account);
-    if (acc && (acc.owner !== vault || acc.mint !== mint)) throw new Error(`${account} exists but is not the vault's $LDR account`);
-    if (spent(acc)) throw new Error(`${account} was spent (paid or revoked): it holds ${acc.amount} and has no delegate. Opening it again would let the same verdict be paid twice; a reopened bounty needs a new id`);
-    if (acc && acc.amount >= amount && acc.delegate === payout && acc.delegatedAmount === amount) return { account, instructions: [], done: true };
-    const ixs = acc ? [] : await seededCreate(account, rewardSeed(bounty));
-    if ((acc?.amount ?? 0n) < amount) ixs.push(await fromVault(account, amount - (acc?.amount ?? 0n)));
-    ixs.push(getApproveCheckedInstruction({ source: account, mint, delegate: payout, owner: signer, amount, decimals: LDR_DECIMALS }, { programAddress: TOKEN_2022_PROGRAM_ADDRESS }));
+    const bacc = await readTokenAccount(chain, burn);
+    for (const [a, x] of [[account, acc], [burn, bacc]]) if (x && (x.owner !== vault || x.mint !== mint)) throw new Error(`${a} exists but is not the vault's $LDR account`);
+    // The burn reserve is made whole in one transaction or not at all: an existing one that is not armed was burned,
+    // revoked, moved or made by the old fund-burn step, and is never re-armed (a reopened bounty needs a new id).
+    const rewardOk = rewardReady(acc, payout, amount);
+    const burnOk = reserveReady(bacc, payout, amount);
+    // Armed whole for another key: a payout key rotation. Only the allowance moves to the new key.
+    // shortcut: an old-key payout landing between build and signing leaves the new key approved on an empty reward account; rotate with no payout in flight.
+    const rearm = !!bacc && !burnOk && reserveReady(bacc, bacc.delegate, amount);
+    if (spent(acc)) {
+      // Paid before its burn, then the payout key rotated: the reserve's allowance moves to the new key, nothing else.
+      if (rearm) return { account, instructions: [approve(burn)], done: false };
+      throw new Error(`${account} was spent (paid or revoked): it holds ${acc.amount} and has no delegate. Opening it again would let the same verdict be paid twice; a reopened bounty needs a new id`);
+    }
+    if (bacc && !burnOk && !rearm) throw new Error(`${burn} exists but is not an armed burn reserve (holds ${bacc.amount}, delegate ${bacc.delegate ?? 'none'} for ${bacc.delegatedAmount}, close authority ${bacc.closeAuthority ?? 'the fund wallet'}, immutable owner ${bacc.immutableOwner ? 'yes' : 'no'}): it was burned, revoked, moved or made by the old fund-burn step; a reopened bounty needs a new id`);
+    // An existing reward account is only ever re-approved (whole, for another key), never refilled: a short one was drained.
+    if (acc && !rewardOk && !rewardReady(acc, acc.delegate, amount)) throw new Error(`${account} is a reward account that is not whole (holds ${acc.amount}, delegate ${acc.delegate} for ${acc.delegatedAmount}, needs ${amount} for exactly ${amount}): drained or changed outside tx open. Treat its delegate key as compromised; a reopened bounty needs a new id`);
+    if (rewardOk && burnOk) return { account, instructions: [], done: true };
+    const need = (acc ? 0n : amount) + (bacc ? 0n : amount);
+    if (need) {
+      await vaultHas(need, account);
+      await matched(); // fills that bought 2x the reward, recorded before anything is handed out
+    } // a re-approval moves nothing: no fills are read (a pruned or rate-limited RPC must not block a key rotation)
+    const ixs = [];
+    if (!rewardOk) {
+      if (!acc) ixs.push(...(await seededCreate(account, rewardSeed(bounty))), transfer(account, amount));
+      ixs.push(approve(account));
+    }
+    if (rearm) ixs.push(approve(burn));
+    else if (!burnOk) ixs.push(
+      await create(burn, burnSeed(bounty), RESERVE_SPACE),
+      getInitializeImmutableOwnerInstruction({ account: burn }, { programAddress: TOKEN_2022_PROGRAM_ADDRESS }), // before InitializeAccount3
+      init(burn),
+      getSetAuthorityInstruction({ owned: burn, owner: signer, authorityType: AuthorityType.CloseAccount, newAuthority: BURNED_MARK }, { programAddress: TOKEN_2022_PROGRAM_ADDRESS }),
+      transfer(burn, amount),
+      approve(burn),
+    );
     return { account, instructions: ixs, done: false };
   }
   const account = await burnAccountFor(vault, bounty);
   const acc = await readTokenAccount(chain, account);
   if (acc && (acc.owner !== vault || acc.mint !== mint)) throw new Error(`${account} exists but is not the vault's $LDR account`);
+  if (acc?.immutableOwner) throw new Error(`${account} is a burn reserve made at open (fund policy rule 5 as amended 12 Dec 2026): the payout key burns it (scripts/x402-mainnet.mjs auto, or reserve-burn ${bounty}); to take it back, the fund wallet revokes the allowance and moves it out as owner`);
   if (acc?.closeAuthority === BURNED_MARK) return { account, instructions: [], done: true };
   if (step === 'fund-burn') {
     if (acc && acc.amount >= amount) { await matched(); return { account, instructions: [], done: true }; } // a full account is not a buy
@@ -268,13 +319,13 @@ export async function stepInstructions(chain, { step, bounty, vault = VAULT, min
 // ---------------------------------------------------------------- read-only checks
 
 /** The checks before `pay`: [{ name, ok, detail }]. Reads chain, the Worker, the verdict file and GitHub; signs nothing. */
-export async function preflight({ chain, fetchImpl = fetch, s, bounty, verdicts, github = ghApi, over = [] }) {
+export async function preflight({ chain, fetchImpl = fetch, s, bounty, verdicts, github = ghApi, over = [], network = MAINNET }) {
   const out = [];
   const check = async (name, fn) => {
     try { const detail = await fn(); out.push({ name, ok: true, detail: detail ?? '' }); } catch (e) { out.push({ name, ok: false, detail: e.message }); }
   };
   const amount = (() => { try { return rewardOf(s, bounty); } catch { return null; } })();
-  await check('settings', () => { const m = missingSettings(s); if (m.length) throw new Error(`missing: ${m.join(', ')}`); if (s.network !== MAINNET) throw new Error(`X402_NETWORK is ${s.network}`); });
+  await check('settings', () => { const m = missingSettings(s); if (m.length) throw new Error(`missing: ${m.join(', ')}`); if (s.network !== network) throw new Error(`X402_NETWORK is ${s.network}`); });
   await check('mint', async () => { const m = checkMintForRail(await chain.getAccount(s.mint)); return `$LDR Token-2022, ${m.decimals} decimals, ${m.extensions.join(' + ')}`; });
   await check('reward', () => {
     const b = s.bounties.find((x) => x.id === bounty);
@@ -296,7 +347,7 @@ export async function preflight({ chain, fetchImpl = fetch, s, bounty, verdicts,
   await check('facilitator', async () => {
     const r = await fetchImpl(`${s.facilitatorUrl.replace(/\/$/, '')}/supported`);
     if (r.status !== 200) throw new Error(`${s.facilitatorUrl}/supported answered ${r.status} (deployed, with X402_SPONSOR_KEY set?)`);
-    const kind = (await r.json()).kinds?.find((k) => k.network === MAINNET && k.scheme === 'exact' && k.x402Version === 2);
+    const kind = (await r.json()).kinds?.find((k) => k.network === network && k.scheme === 'exact' && k.x402Version === 2);
     if (kind?.extra?.feePayer !== s.sponsor) throw new Error(`the facilitator's fee payer is ${kind?.extra?.feePayer}, not ${s.sponsor}`);
     return `reachable; fee payer ${s.sponsor}`;
   });
@@ -305,7 +356,7 @@ export async function preflight({ chain, fetchImpl = fetch, s, bounty, verdicts,
   await check('verdict', async () => {
     const list = verdicts ?? (await (await fetchImpl(s.verdictsUrl)).json()).verdicts;
     const passed = [];
-    for (const v of list ?? []) if (v?.bounty === bounty && v.network === MAINNET && (await verifyVerdict(v, s.checkerPubkey))) passed.push(v);
+    for (const v of list ?? []) if (v?.bounty === bounty && v.network === network && (await verifyVerdict(v, s.checkerPubkey))) passed.push(v);
     if (!passed.length) throw new Error(`no verdict for ${bounty} signed by ${s.checkerPubkey} in ${s.verdictsUrl}`);
     served = passed;
     // A verdict signed here but not yet released can be the earlier solver: the served file must hold each of them
@@ -347,7 +398,7 @@ export async function preflight({ chain, fetchImpl = fetch, s, bounty, verdicts,
     if (!verdict) throw new Error('no verdict');
     const r = await fetchImpl(`${s.origin}${proofPath(bounty, verdict.proofSha256, verdict.pr)}`);
     if (r.status !== 402) throw new Error(`the Worker answered ${r.status}, not 402`);
-    const offer = decodeHeader(r.headers.get('payment-required')).accepts?.find((a) => a.network === MAINNET);
+    const offer = decodeHeader(r.headers.get('payment-required')).accepts?.find((a) => a.network === network);
     if (!sameJson(offer, requirementsFor(verdict, s.sponsor))) throw new Error(`the 402 differs from the order: ${JSON.stringify(offer)}`);
     return 'the 402 equals the order built from the verdict';
   });
@@ -402,7 +453,7 @@ async function plan(s, chain) {
     const r = await readTokenAccount(chain, ra);
     const next = amount == null ? `buy the reward (${b.reward_sol} SOL of $LDR, Jupiter, into the vault), then set reward_ldr in registry/bounties.json`
       : spent(r) ? 'spent (paid or revoked): nothing to open; a reopened bounty needs a new id'
-      : !r || r.amount < amount || r.delegate !== s.payout || r.delegatedAmount !== amount ? `node scripts/x402-mainnet.mjs tx open ${id}`
+      : !rewardReady(r, s.payout, amount) || !reserveReady(await readTokenAccount(chain, await burnAccountFor(s.vault, id)), s.payout, amount) ? (rewardReady(r, s.payout, amount) ? `the reward account is armed without a burn reserve (opened before 12 Dec 2026): the old rule 5 applies; pay by hand, then tx fund-burn ${id} and tx burn ${id}` : `buy 2x the reward in swaps the fund wallet signs, then node scripts/x402-mainnet.mjs tx open ${id} --bought <fill sig>... (or the signing page)`)
         : `open; waits for a reviewed, signed verdict (node scripts/x402-mainnet.mjs preflight ${id})`;
     lines.push(`${id}${b ? ` (${b.reward_sol} SOL)` : ''}: reward ${amount ?? 'not bought'}; reward account ${ra} ${r ? `holds ${r.amount}, delegate ${r.delegate ?? 'none'} for ${r.delegatedAmount}` : 'not created'}; burn account ${await burnAccountFor(s.vault, id)}.\n  next: ${next}`);
   }
@@ -442,7 +493,11 @@ export async function main(argv) {
     return runAgent(cmd, s, chain, bounty, f, pf);
   }
   if (cmd === 'rehearsal') return rehearsal(s, f, { chain: s.rehearsal ? await mainnetChain() : null });
-  console.error('usage: node scripts/x402-mainnet.mjs plan | tx open|fund-burn|burn <bounty> [--bought <sig>...] | preflight <bounty> | rehearsal --pay-to <wallet> --amount <raw> | pay|reconcile <bounty> --payout-key <file> --sponsor-key <file>');
+  if (cmd === 'auto' || cmd === 'reserve-burn') {
+    const { autoCli } = await import('./auto.mjs');
+    return autoCli(cmd, s, f, pos[1], { mainnetChain });
+  }
+  console.error('usage: node scripts/x402-mainnet.mjs plan | tx open|fund-burn|burn <bounty> [--bought <sig>...] | preflight <bounty> | rehearsal --pay-to <wallet> --amount <raw> | pay|reconcile|reserve-burn <bounty> --payout-key <file> --sponsor-key <file> | auto --payout-key <file> --sponsor-key <file>');
   return 1;
 }
 
@@ -453,23 +508,27 @@ export async function runAgent(cmd, s, chain, bounty, f, pf) {
   const [payout, sponsor] = [await keyFile(f['payout-key']), await keyFile(f['sponsor-key'])];
   if (payout.address !== s.payout) throw new Error(`--payout-key is ${payout.address}, not X402_PAYOUT_PUBKEY ${s.payout}`);
   if (sponsor.address !== s.sponsor) throw new Error(`--sponsor-key is ${sponsor.address}, not X402_FEE_PAYER ${s.sponsor}`);
-  mkdirSync(dirname(s.state), { recursive: true });
-  const amount = rewardOf(s, bounty);
-  const agent = createPayoutAgent({
-    chain, payout, network: MAINNET, origin: s.origin, mint: s.mint, decimals: LDR_DECIMALS, sponsor: s.sponsor, checkerPubkey: s.checkerPubkey,
-    loadVerdicts: async () => (f.verdicts ? JSON.parse(readFileSync(f.verdicts, 'utf8')) : await (await fetch(s.verdictsUrl)).json()).verdicts,
-    bounties: { [bounty]: { amount, rewardAccount: await rewardAccountFor(s.vault, bounty), author: repoOwner(s.bounties.find((b) => b.id === bounty)) } },
-    caps: { perBounty: BigInt(s.caps.perBounty), perMonth: BigInt(s.caps.perMonth) }, state: fileState(s.state), fetchImpl: fetch,
-    // Mainnet needs Kay's switch in the agent settings file (mainnet.json) and the preflight that just passed (reconcile only reads).
-    mainnet: { enabled: s.mainnetEnabled === true || cmd === 'reconcile', preflight: pf ? pf.checks : [{ name: 'reconcile', ok: true }] },
-    ensureRecipientAta: (owner) => ensureRecipientAta(chain, sponsor, owner, s.mint),
-  });
+  const loadVerdicts = async () => (f.verdicts ? JSON.parse(readFileSync(f.verdicts, 'utf8')) : await (await fetch(s.verdictsUrl)).json()).verdicts;
+  const agent = await agentFor({ cmd, s, chain, bounty, payout, sponsor, pf, loadVerdicts });
   if (cmd === 'reconcile') { console.log(`${bounty}: ${await agent.reconcile(bounty)}`); return 0; }
   const v = pf.verdict;
   const out = await agent.pay({ url: `${s.origin}${proofPath(bounty, v.proofSha256, v.pr)}`, verdict: v, payoutTxt: v.payTo });
   console.log(JSON.stringify({ bounty, paid: String(out.amount), to: v.payTo, sig: out.sig, solverAccountSig: out.ataSig, sponsorLamports: out.lamports, memo: out.memo, proofOk: out.proofOk }, null, 2));
-  console.log(`Next: set "mainnetEnabled": false, then the matching buy-and-burn of exactly ${out.amount}: node scripts/x402-mainnet.mjs tx fund-burn ${bounty} --bought <fill sig>... (ledger: see the operator runbook)`);
+  console.log(`Next: the burn of exactly ${out.amount}: a bounty opened with its burn reserve is burned by \`auto\` or \`reserve-burn ${bounty}\`; one opened before 12 Dec 2026 takes tx fund-burn ${bounty} --bought <fill sig>... then tx burn (ledger: see the operator runbook)`);
   return 0;
+}
+
+/** The payout agent for one bounty, as `pay`, `reconcile` and `auto` run it. */
+export async function agentFor({ cmd, s, chain, bounty, payout, sponsor, pf, loadVerdicts, fetchImpl = fetch, network = MAINNET }) {
+  mkdirSync(dirname(s.state), { recursive: true });
+  return createPayoutAgent({
+    chain, payout, network, origin: s.origin, mint: s.mint, decimals: LDR_DECIMALS, sponsor: s.sponsor, checkerPubkey: s.checkerPubkey, loadVerdicts,
+    bounties: { [bounty]: { amount: rewardOf(s, bounty), rewardAccount: await rewardAccountFor(s.vault, bounty), author: repoOwner(s.bounties.find((b) => b.id === bounty)) } },
+    caps: { perBounty: BigInt(s.caps.perBounty), perMonth: BigInt(s.caps.perMonth) }, state: fileState(s.state), fetchImpl,
+    // Mainnet needs Kay's switch in the agent settings file (mainnet.json) and the preflight that just passed (reconcile only reads).
+    mainnet: { enabled: s.mainnetEnabled === true || cmd === 'reconcile', preflight: pf ? pf.checks : [{ name: 'reconcile', ok: true }] },
+    ensureRecipientAta: (owner) => ensureRecipientAta(chain, sponsor, owner, s.mint),
+  });
 }
 
 /**

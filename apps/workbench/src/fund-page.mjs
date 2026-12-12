@@ -31,7 +31,7 @@ const TOTALS = [
   ['otherIn', 'Other SOL received'],
 ];
 const KINDS = { 'fees-in': 'Fees accrued', claim: 'Claimed', buy: '$LDR buy', sell: '$LDR sell', lock: '$LDR locked', out: 'Spend', dust: 'Dust', 'in-other': 'Other in', other: 'Other', failed: 'Failed',
-  bounty_account: 'Bounty account opened', reward_buy: 'Bounty reward bought', payout: 'Bounty paid (x402)', burn_account: 'Burn account opened', burn: '$LDR burned',
+  bounty_account: 'Bounty account opened', reward_buy: 'Bounty reward bought', payout: 'Bounty paid (x402)', burn_account: 'Burn account opened', burn: '$LDR burned', burn_reserve: 'Burn reserve set aside', delegate_burn: '$LDR burned by the payout key',
   claim_and_out: 'Claimed, with money out', 'in-ldr': '$LDR received', sponsor: 'Payout sponsor spend' };
 const newestFirst = (rows) => [...rows].sort((a, b) => b.time.localeCompare(a.time));
 
@@ -41,11 +41,13 @@ export const SELF_TEST = 'b-rehearsal';
 const SELF_KINDS = { bounty_account: 'reward account opened and funded', reward_buy: 'reward account funded', payout: 'payout (x402)', buy: '$LDR buy', burn_account: 'burn account funded', burn: '$LDR burned', out: 'sponsor float', sponsor: 'recipient account created by the sponsor' };
 export const SELF_TEST_NOTE = 'b-rehearsal (12 Dec 2026) was an operational self-test of the payout rail, not a bounty: it paid 1 $LDR to a wallet the fund controls. Its proof hash 077d2116cc8bf4f717e2bcf0ab2c075bd4abfa27bfbbb34d2c66312e65f1b98e is a stand-in, the sha256 of the repository\'s LICENSE file at commit c9c1ec5, not a Lean proof. Rule 5 spreads a matching buy over 12 to 24 hours; for this self-test it was one swap, 2 minutes 42 seconds after the payout, and it bought more than 1 $LDR. The burn was exactly 1 $LDR.';
 
-// Which $LDR buys were for bounties: reward buys and matched buy-and-burn buys are named in registry/bounties.json.
+// Which $LDR buys were for bounties: named in registry/bounties.json, or recorded in fund-spends.json with purpose
+// "open" (the 2x buy at open, 12 Dec 2026) or "burn" (a matched buy-and-burn).
 const BUYS = [['bountyReward', 'for bounty rewards'], ['matched', 'for matched buy-and-burns'], ['selfTest', 'for the b-rehearsal self-test'], ['other', 'not for a bounty (listed under Spends)']];
-const purposeOf = (bounties) => {
-  const reward = new Set(bounties.map((b) => b.reward_buy_tx).filter(Boolean));
-  const matched = new Set(bounties.flatMap((b) => b.buy_txs ?? []));
+export const purposeOf = (bounties, entries = SPENDS.entries) => {
+  const tagged = (p) => entries.filter((e) => e.kind === 'buy' && e.bounty && e.purpose === p).map((e) => e.sig);
+  const reward = new Set([...bounties.map((b) => b.reward_buy_tx).filter(Boolean), ...tagged('open')]);
+  const matched = new Set([...bounties.flatMap((b) => b.buy_txs ?? []), ...tagged('burn')]);
   return (sig) => (reward.has(sig) ? 'bountyReward' : matched.has(sig) ? 'matched' : 'other');
 };
 
@@ -283,7 +285,7 @@ export function renderBountiesPage(data = BOUNTIES) {
     title: 'Proof bounties · Lean Directory',
     desc: 'Proof bounties paid in $LDR from the Lean Directory fund: one Lean statement about one listed program at one commit, reviewed against that commit.',
     h1: 'Proof bounties',
-    lede: `Each bounty is one property of one listed program at one commit, written as a Lean statement. Each reward is an amount of $LDR that the ${link('/fund', 'fund')} buys when the bounty opens, which fixes it. The first passing proof is paid that amount, and each payout is matched by the fund buying and burning the same amount of $LDR.`,
+    lede: `Each bounty is one property of one listed program at one commit, written as a Lean statement. Each reward is an amount of $LDR that the ${link('/fund', 'fund')} buys when the bounty opens, which fixes it. The first passing proof is paid that amount, and each payout is matched by a burn of the same amount of $LDR, which the fund buys when the bounty opens and burns after the payout.`,
     json: '/v1/bounties',
     md: '/bounties.md',
     nav: '<a class="nav-link" href="/fund">Fund</a>\n    <a class="nav-link" href="/proof">Proof</a>',
@@ -369,7 +371,7 @@ export async function renderBountyPage(id, data = BOUNTIES) {
     ['CI build', b.ci_build_seconds != null ? `${esc(b.ci_build_seconds)} seconds on a GitHub-hosted runner` : 'Not measured yet'],
     ['Heavy dependencies', b.heavy_dependencies ? esc(b.heavy_dependencies.join(', ') || 'None') : 'Not recorded yet'],
     ['Tier', esc(TIER[b.tier] ?? 'Not set')],
-    ['Reward', `${esc(reward(b))}${b.reward_buy_tx ? `, held by the fund since ${tx(b.reward_buy_tx)}` : ''}. After payout the fund buys and burns the same amount of $LDR.`],
+    ['Reward', `${esc(reward(b))}${b.reward_buy_tx ? `, held by the fund since ${tx(b.reward_buy_tx)}` : ''}. The fund buys the same amount again when the bounty opens and burns it after the payout.`],
     ['Listing', link(`/tools/${b.listing}`, b.listing)],
     ['Theorem', `<code>${esc(f.theorem ?? '')}</code>`],
     ...(b.prs?.length ? [['Pull requests in progress', b.prs.map((u, i) => link(u, `Pull request ${i + 1}`)).join(', ')]] : []),

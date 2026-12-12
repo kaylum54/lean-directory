@@ -1,6 +1,6 @@
 // The fund's payout agent: an x402 client that buys a checker-passed proof once per bounty, from a capped key.
 // It trusts nothing the server says: every field of the 402 must equal what it builds itself from the signed verdict.
-import { readFileSync, writeFileSync, renameSync, existsSync, openSync, closeSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, existsSync, rmSync } from 'node:fs';
 import {
   pipe, createTransactionMessage, setTransactionMessageFeePayer, setTransactionMessageLifetimeUsingBlockhash,
   appendTransactionMessageInstructions, partiallySignTransactionMessageWithSigners, getBase64EncodedWireTransaction,
@@ -25,6 +25,25 @@ const refusedBeforeBroadcast = (why) => BEFORE_BROADCAST.has(why) || (/^invalid_
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** One promise chain per state: pay() and reconcile() run one at a time in this process. */
+/**
+ * Take a lock file (`wx`: atomic on Windows and Linux) holding this process's pid. A lock whose pid is no longer a live
+ * process (a run killed by Task Scheduler's time limit, a restart, a dead battery) is removed and taken: its holder can
+ * never release it. A lock without a pid, or whose pid is alive, is left alone. False while someone else holds it.
+ */
+export function takeLock(lock) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { writeFileSync(lock, `${process.pid} ${new Date().toISOString()}\n`, { flag: 'wx' }); return true; } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      let held;
+      try { held = readFileSync(lock, 'utf8'); } catch (r) { if (r.code === 'ENOENT') continue; throw r; } // released meanwhile: try again
+      const pid = Number(held.split(' ')[0]);
+      if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid || alive(pid)) return false;
+      rmSync(lock, { force: true });
+    }
+  }
+  return false;
+}
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const serial = () => { let tail = Promise.resolve(); return (fn) => { const run = tail.then(fn); tail = run.catch(() => {}); return run; }; };
 
 /**
@@ -39,11 +58,9 @@ export function fileState(path) {
     withLock: (fn) => inProcess(async () => {
       const lock = `${path}.lock`;
       for (let i = 0; ; i++) {
-        try { closeSync(openSync(lock, 'wx')); break; } catch (e) {
-          if (e.code !== 'EEXIST') throw e;
-          if (i === 300) throw new Error(`state lock ${lock} held for 30 s; if no payout agent is running, delete it`);
-          await sleep(100);
-        }
+        if (takeLock(lock)) break;
+        if (i === 300) throw new Error(`state lock ${lock} held for 30 s; if no payout agent is running, delete it`);
+        await sleep(100);
       }
       try { return await fn(); } finally { rmSync(lock, { force: true }); }
     }),
@@ -123,14 +140,18 @@ export function createPayoutAgent(cfg) {
    * recipient's account up by exactly the amount (later transfers in or out of either account do not matter). The SOL it
    * cost is the fee payer's change in this transaction and in the recipient-account one, never a live balance.
    */
+  /** The transaction moved exactly the payout from the bounty's reward account to the recipient's $LDR account. */
+  async function movedExactly(st, p, id) {
+    const moved = (addr) => { const b = st.tokenBalances?.find((x) => x.address === addr && x.mint === mint); return b ? b.post - b.pre : null; };
+    return moved(await ataFor(p.payTo, mint)) === BigInt(p.amount) && moved(bounties[id].rewardAccount) === -BigInt(p.amount);
+  }
   async function confirm(s, id) {
     const p = s.pending[id];
     const st = await chain.txStatus(p.sig);
     if (!st.found) return 'unknown';
     if (st.err) return 'failed';
     if (!st.logs.some((l) => l.includes(memoFor(id, p.proofSha256)))) throw new Error(`${p.sig} landed without the memo for ${id}; left pending for a human`);
-    const moved = (addr) => { const b = st.tokenBalances?.find((x) => x.address === addr && x.mint === mint); return b ? b.post - b.pre : null; };
-    if (moved(await ataFor(p.payTo, mint)) !== BigInt(p.amount) || moved(bounties[id].rewardAccount) !== -BigInt(p.amount)) {
+    if (!(await movedExactly(st, p, id))) {
       throw new Error(`${p.sig} did not move exactly ${p.amount} from ${id}'s reward account to the recipient; left pending for a human`);
     }
     const ataCost = p.ataSig ? (await chain.txStatus(p.ataSig)).feePayerDelta ?? null : 0n;
@@ -237,7 +258,9 @@ export function createPayoutAgent(cfg) {
       if (!p.sig) {
         for (const sig of (await chain.signaturesFor?.(bounties[id].rewardAccount)) ?? []) {
           const st = await chain.txStatus(sig);
-          if (st.found && !st.err && st.logs?.some((l) => l.includes(memoFor(id, p.proofSha256)))) { p.sig = sig; state.save(s); break; }
+          // A memo alone is anyone's for a lamport (an unsigned memo plus a transfer to the reward account): only the
+          // transaction that also moved exactly the payout is taken, or a spoof would be saved as the payout for ever.
+          if (st.found && !st.err && st.logs?.some((l) => l.includes(memoFor(id, p.proofSha256))) && (await movedExactly(st, p, id))) { p.sig = sig; state.save(s); break; }
         }
       }
       if (p.sig) {

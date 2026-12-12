@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getTransactionDecoder, getBase64Encoder, getCompiledTransactionMessageDecoder, generateKeyPairSigner, getAddressEncoder } from '@solana/kit';
+import { getTransactionDecoder, getBase64Encoder, getCompiledTransactionMessageDecoder, generateKeyPairSigner, getAddressEncoder, getAddressDecoder } from '@solana/kit';
 import { getTokenEncoder, TOKEN_2022_PROGRAM_ADDRESS } from '@solana-program/token-2022';
 import { parseJsonc, loadSettings, stepInstructions, unsignedTx, preflight, rewardOf, VAULT } from '../src/mainnet.mjs';
 import { rewardAccountFor, burnAccountFor, ataFor, BURNED_MARK } from '../src/fund.mjs';
@@ -19,9 +19,9 @@ const some = (value) => ({ __option: 'Some', value });
 function fakeChain() {
   const accounts = new Map([[LDR_MINT, { owner: TOKEN_2022_PROGRAM_ADDRESS, data: Uint8Array.from(Buffer.from(fixture.data, 'base64')) }]]);
   const balances = new Map();
-  const token = (addr, { owner = VAULT, amount = 0n, delegate = null, delegatedAmount = 0n, closeAuthority = null } = {}) => accounts.set(addr, {
+  const token = (addr, { owner = VAULT, amount = 0n, delegate = null, delegatedAmount = 0n, closeAuthority = null, immutable = false } = {}) => accounts.set(addr, {
     owner: TOKEN_2022_PROGRAM_ADDRESS,
-    data: getTokenEncoder().encode({ mint: LDR_MINT, owner, amount, delegate: delegate ? some(delegate) : none, state: 1, isNative: none, delegatedAmount, closeAuthority: closeAuthority ? some(closeAuthority) : none, extensions: none }),
+    data: getTokenEncoder().encode({ mint: LDR_MINT, owner, amount, delegate: delegate ? some(delegate) : none, state: 1, isNative: none, delegatedAmount, closeAuthority: closeAuthority ? some(closeAuthority) : none, extensions: immutable ? some([{ __kind: 'ImmutableOwner' }]) : none }),
   });
   return {
     token, accounts, balances,
@@ -47,38 +47,73 @@ test('parseJsonc reads the real wrangler.jsonc (comments dropped, URLs kept) and
   assert.equal(parseJsonc('{ "a": "x // y", /* c */ "b": [1,], }').a, 'x // y');
 });
 
-test('tx open: one unsigned vault transaction creates the reward account, moves exactly the reward in and approves exactly that', async () => {
+// A swap fill that bought `got` $LDR into the vault (fund policy rule 5), as txStatus reports it.
+const fillOf = async (got) => ({ found: true, err: null, logs: ['Program JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4 invoke [1]'], fee: 5000n, balances: [{ address: VAULT, pre: 2_000_000_000n, post: 1_000_000_000n }], tokenBalances: [{ address: await ataFor(VAULT, LDR_MINT), mint: LDR_MINT, pre: 0n, post: got }] });
+const emptyLedger = () => { const p = join(mkdtempSync(join(tmpdir(), 'spends-')), 'fund-spends.json'); writeFileSync(p, JSON.stringify({ entries: [] })); return p; };
+
+test('tx open: one unsigned vault transaction funds and approves the reward account and the burn reserve, exactly the reward each, after fills of 2x', async () => {
   const chain = fakeChain();
   const payout = (await generateKeyPairSigner()).address;
-  chain.token(await ataFor(VAULT, LDR_MINT), { amount: REWARD + 7n });
-  const { account, instructions } = await stepInstructions(chain, { step: 'open', bounty: 'b-001', payout, amount: REWARD });
+  chain.token(await ataFor(VAULT, LDR_MINT), { amount: 2n * REWARD + 7n });
+  const spends = emptyLedger();
+  chain.txStatus = () => fillOf(REWARD); // one fill of the reward alone is not enough
+  await assert.rejects(stepInstructions(chain, { step: 'open', bounty: 'b-001', payout, amount: REWARD, bought: ['fill'], spends }), /matching buy comes first.*at least 3000000000/);
+  chain.txStatus = () => fillOf(2n * REWARD);
+  const { account, instructions } = await stepInstructions(chain, { step: 'open', bounty: 'b-001', payout, amount: REWARD, bought: ['fill'], spends });
   assert.equal(account, await rewardAccountFor(VAULT, 'b-001'));
   const { tx, msg } = decode(unsignedTx(VAULT, instructions, await chain.blockhash()).base64);
   assert.equal(msg.staticAccounts[0], VAULT, 'the vault is the fee payer');
   assert.equal(msg.header.numSignerAccounts, 1, 'the vault is the only signer');
   assert.ok(Object.values(tx.signatures).every((sig) => sig === null), 'nothing is signed');
+  const T = TOKEN_2022_PROGRAM_ADDRESS;
   assert.deepEqual(msg.instructions.map((ix) => [programOf(msg, ix), ix.data[0]]), [
-    ['11111111111111111111111111111111', 3], [TOKEN_2022_PROGRAM_ADDRESS, 18], [TOKEN_2022_PROGRAM_ADDRESS, 12], [TOKEN_2022_PROGRAM_ADDRESS, 13],
+    ['11111111111111111111111111111111', 3], [T, 18], [T, 12], [T, 13], ['11111111111111111111111111111111', 3], [T, 22], [T, 18], [T, 6], [T, 12], [T, 13],
   ]);
+  const space = (ix) => { const d = ix.data; const len = Number(new DataView(d.buffer, d.byteOffset + 36, 8).getBigUint64(0, true)); return new DataView(d.buffer, d.byteOffset + 52 + len, 8).getBigUint64(0, true); };
+  assert.deepEqual([space(msg.instructions[0]), space(msg.instructions[4])], [165n, 170n], 'the burn reserve has room for ImmutableOwner');
   const u64 = (d) => new DataView(d.buffer, d.byteOffset).getBigUint64(1, true);
-  assert.equal(u64(msg.instructions[2].data), REWARD, 'TransferChecked of exactly the reward');
-  assert.equal(u64(msg.instructions[3].data), REWARD, 'ApproveChecked for exactly the reward');
-  assert.equal(msg.staticAccounts[msg.instructions[3].accountIndices[2]], payout, 'delegate = payout key');
+  const acct = (ix, n) => msg.staticAccounts[ix.accountIndices[n]];
+  const [ra, ba] = [await rewardAccountFor(VAULT, 'b-001'), await burnAccountFor(VAULT, 'b-001')];
+  for (const [t, a, to] of [[2, 3, ra], [8, 9, ba]]) {
+    assert.deepEqual([u64(msg.instructions[t].data), acct(msg.instructions[t], 2)], [REWARD, to], 'TransferChecked of exactly the reward');
+    assert.deepEqual([u64(msg.instructions[a].data), acct(msg.instructions[a], 0), acct(msg.instructions[a], 2)], [REWARD, to, payout], 'ApproveChecked of exactly the reward to the payout key');
+  }
+  assert.equal(acct(msg.instructions[5], 0), ba, 'ImmutableOwner on the burn reserve, before InitializeAccount3');
+  const sa = msg.instructions[7];
+  assert.deepEqual([acct(sa, 0), acct(sa, 1), sa.data[1], sa.data[2], getAddressDecoder().decode(sa.data.slice(3, 35))], [ba, VAULT, 3, 1, BURNED_MARK], 'the fund wallet locks the close authority to the incinerator; the payout key never holds it');
+  const { entries } = JSON.parse(readFileSync(spends, 'utf8'));
+  assert.deepEqual(entries.map((e) => [e.sig, e.kind, e.bounty, e.tokens]), [['fill', 'buy', 'b-001', String(2n * REWARD)]]);
+  assert.match(entries[0].what, /before the bounty opened \(tx open\)/);
 });
 
 test('tx open is done once open (dust tolerated), refuses a spent account, and names the Jupiter order when the vault is short', async () => {
   const chain = fakeChain();
   const payout = (await generateKeyPairSigner()).address;
   const ra = await rewardAccountFor(VAULT, 'b-003');
+  const ba = await burnAccountFor(VAULT, 'b-003');
   chain.token(await ataFor(VAULT, LDR_MINT), { amount: REWARD });
   chain.token(ra, { amount: 500n }); // no delegate: mainnet open approves in the same transaction, so this was spent
   await assert.rejects(stepInstructions(chain, { step: 'open', bounty: 'b-003', payout, amount: REWARD }), /was spent/);
   chain.token(ra, { amount: REWARD, delegate: payout, delegatedAmount: REWARD });
+  chain.token(ba, { amount: REWARD, delegate: payout, delegatedAmount: REWARD, closeAuthority: BURNED_MARK, immutable: true });
   assert.equal((await stepInstructions(chain, { step: 'open', bounty: 'b-003', payout, amount: REWARD })).done, true);
   chain.token(ra, { amount: REWARD + 1n, delegate: payout, delegatedAmount: REWARD });
+  chain.token(ba, { amount: REWARD + 2n, delegate: payout, delegatedAmount: REWARD, closeAuthority: BURNED_MARK, immutable: true });
   assert.equal((await stepInstructions(chain, { step: 'open', bounty: 'b-003', payout, amount: REWARD })).done, true, 'dust does not block');
+  // A burn reserve that was burned or moved (no delegate), revoked, half-built, or made by the old fund-burn step is never re-armed.
+  const armed = { amount: REWARD, delegate: payout, delegatedAmount: REWARD, closeAuthority: BURNED_MARK, immutable: true };
+  for (const old of [{ ...armed, amount: 0n, delegate: null, delegatedAmount: 0n }, { ...armed, delegate: null, delegatedAmount: 0n }, { ...armed, delegatedAmount: 5n }, { ...armed, closeAuthority: null },
+    { ...armed, closeAuthority: payout }, { ...armed, immutable: false }, { amount: 0n, closeAuthority: BURNED_MARK }, { amount: REWARD }, { ...armed, amount: REWARD - 1n }]) {
+    chain.token(ba, old);
+    await assert.rejects(stepInstructions(chain, { step: 'open', bounty: 'b-003', payout, amount: REWARD }), /not an armed burn reserve/, JSON.stringify(old, (_, x) => (typeof x === 'bigint' ? String(x) : x)));
+  }
+  // The old vault steps never touch a reserve made at open, burned or not: it would read its locked close authority as done.
+  for (const st of [armed, { ...armed, amount: 0n, delegate: null, delegatedAmount: 0n }]) {
+    chain.token(ba, st);
+    for (const step of ['fund-burn', 'burn']) await assert.rejects(stepInstructions(chain, { step, bounty: 'b-003', payout, amount: REWARD }), /burn reserve made at open/);
+  }
   chain.token(await ataFor(VAULT, LDR_MINT), { amount: 10n });
-  await assert.rejects(stepInstructions(chain, { step: 'open', bounty: 'b-004', payout, amount: REWARD }), (e) => /holds 10, needs 1500000000/.test(e.message) && /jup\.ag > Swap/.test(e.message) && e.message.includes(LDR_MINT));
+  await assert.rejects(stepInstructions(chain, { step: 'open', bounty: 'b-004', payout, amount: REWARD }), (e) => /holds 10, needs 3000000000/.test(e.message) && /jup\.ag > Swap/.test(e.message) && /3000\.000000 \$LDR/.test(e.message) && e.message.includes(LDR_MINT));
   await assert.rejects(stepInstructions(chain, { step: 'open', bounty: 'b-004', payout: null, amount: REWARD }), /X402_PAYOUT_PUBKEY/);
   await assert.rejects(stepInstructions(chain, { step: 'open', bounty: 'b-004', payout, amount: null }), /no reward_ldr/);
 });

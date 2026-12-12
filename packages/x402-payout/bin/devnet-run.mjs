@@ -2,6 +2,7 @@
 // One real devnet run of the payout rail. DEVNET ONLY: the RPC URL is fixed and every check pins the devnet CAIP-2 id.
 //   node bin/devnet-run.mjs keys [dir]   create fresh keys (prints public keys only)
 //   node bin/devnet-run.mjs run  [dir]   open a bounty, pass a proof, pay over x402, burn, tamper checks; writes devnet/run.json
+//   BOUNTY=b-905 node bin/devnet-run.mjs auto [dir]   the 12 Dec 2026 flow: buy 2x, open with burn reserve, auto pays and burns (bin/devnet-auto.mjs, private: it checks the open with the signing page)
 // Secret keys stay in <dir> (default ~/x402-devnet, mode 600) and are never printed.
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -72,6 +73,11 @@ const step = async (name, fn) => { if (!run.steps[name]) { run.steps[name] = awa
 
 const { vault, sponsor, payout, solver } = keys;
 const { mint, sig: mintSig } = await step('mint', () => createStandInMint(chain, vault));
+if (mode === 'auto') {
+  const { devnetAuto } = await import('./devnet-auto.mjs');
+  await devnetAuto({ chain, keys, checker, dir: DIR, bounty: BOUNTY, mint, mintSig, rpc: RPC, out: OUT, reward: REWARD, explorer });
+  process.exit(0);
+}
 const buyer = devnetMintBuyer(chain, vault, mint);
 const opened = await step('open', async () => {
   const o = await openBounty(chain, { vault, mint, payoutDelegate: payout.address, bountyId: BOUNTY, amount: REWARD, buyer });

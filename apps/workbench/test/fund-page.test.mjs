@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker from '../src/worker.mjs';
-import { FUND, SPENDS, BOUNTIES, SPLIT, renderBountiesPage, renderFundPage, renderBountyPage, bountiesPayload } from '../src/fund-page.mjs';
+import { FUND, SPENDS, BOUNTIES, SPLIT, renderBountiesPage, renderFundPage, renderBountyPage, bountiesPayload, purposeOf } from '../src/fund-page.mjs';
 import { reward, TIER } from '../../../registry/bounties.mjs';
 import { esc, renderToolPage } from '../src/tool-page.mjs';
 import { FUND_POLICY } from '../../../registry/fund-policy.mjs';
@@ -133,7 +133,7 @@ test('bounties render open first with $LDR reward, burn and escaped Lean code', 
   // the statement lives on the bounty's own page, escaped
   const page = await (await renderBountyPage('qedsvm-fixture-open', FIXTURE)).text();
   clean(page);
-  assert.ok(page.includes('buys and burns the same amount of $LDR'));
+  assert.ok(page.includes('The fund buys the same amount again when the bounty opens and burns it after the payout.'));
   assert.ok(page.includes('(h : a &lt; b) : a &lt;= b &amp;&amp; b &gt; a'));
   assert.ok(!page.includes('<script>alert'));
   assert.ok(!page.includes('<b>markup</b>'));
@@ -293,4 +293,9 @@ test('every open bounty has an agent brief with the exact statement, commit and 
   assert.equal((await renderBountyMd('b-999')).status, 404);
   const up = BOUNTIES.bounties.find((x) => x.status === 'upcoming');
   if (up) assert.equal((await renderBountyMd(up.id)).status, 404);
+});
+
+test('/fund labels fund-spends buys tagged purpose open or burn as for that bounty (merge review L1)', () => {
+  const entries = [{ sig: 'o', kind: 'buy', bounty: 'b-001', purpose: 'open' }, { sig: 'm', kind: 'buy', bounty: 'b-001', purpose: 'burn' }, { sig: 'x', kind: 'buy', purpose: 'open' }, { sig: 'n', kind: 'out', bounty: 'b-001', purpose: 'open' }];
+  assert.deepEqual(['o', 'm', 'x', 'n', 'z'].map(purposeOf([], entries)), ['bountyReward', 'matched', 'other', 'other', 'other']);
 });

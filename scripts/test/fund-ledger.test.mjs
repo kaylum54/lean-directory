@@ -172,3 +172,39 @@ test("each payout step is its own kind, from the bounty accounts' own balance ch
   // without the bounty accounts (the old wallet-only scan) the reward buy is just a fee paid out
   assert.equal(classify(T([FUND.wallet, VAULT_ATA, R], [1e9, 2e6, 2e6], [1e9 - 5000, 2e6, 2e6], [bal(1, "700"), bal(2, "0")], [bal(1, "200"), bal(2, "500")])).kind, "out");
 });
+
+// Fund policy rule 5 as amended 12 Dec 2026: open funds the reward account and the burn reserve in one transaction; after
+// the payout the payout key burns the reserve as its delegate (sponsor pays the fee) and sets the burned mark.
+test("the 12 Dec shape: open with its burn reserve, and the payout key's burn, are their own kinds", () => {
+  const f = { ...FUND, accounts: bountyAccounts(["b-001"]) };
+  const R = seededAddress(FUND.wallet, "lean-bounty:b-001"), B = seededAddress(FUND.wallet, "lean-burn:b-001");
+  const VAULT_ATA = "VaultAta1111", SPONSOR = "Sponsor11111", PAYOUT_KEY = "PayoutKey111", THIEF_ATA = "ThiefAta1111";
+  const RENT = 2_074_080;
+  const bal = (i, amount, owner = FUND.wallet) => ({ accountIndex: i, owner, mint: FUND.mint, uiTokenAmount: { amount } });
+  const T = (keys, pre, post, preTokenBalances, postTokenBalances, instructions = []) => {
+    const t = tx(keys, pre, post); Object.assign(t.meta, { preTokenBalances, postTokenBalances }); t.transaction.message.instructions = instructions; return t;
+  };
+  const burnIx = (authority, amount) => ({ programId: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb", parsed: { type: "burnChecked", info: { account: B, mint: FUND.mint, authority, tokenAmount: { amount } } } });
+  // open: rent for both accounts and the fee from the wallet; 500 into each from the wallet's own $LDR account
+  const open = classify(T([FUND.wallet, VAULT_ATA, R, B], [1e9, 2e6, 0, 0], [1e9 - 2 * RENT - 5000, 2e6, RENT, RENT], [bal(1, "1000")], [bal(1, "0"), bal(2, "500"), bal(3, "500")]), f);
+  assert.equal(open.kind, "bounty_account", "the reward and the reserve come from $LDR the vault already had: no buy");
+  assert.deepEqual(open.legs, [{ kind: "bounty_account", bounty: "b-001", tokens: "500" }, { kind: "burn_reserve", bounty: "b-001", tokens: "500" }]);
+  assert.equal(open.lamports, 2 * RENT + 5000);
+  // the payout key's burn: the sponsor pays the fee, the wallet is not in the transaction
+  const burn = classify(T([SPONSOR, PAYOUT_KEY, B], [5e7, 0, RENT], [5e7 - 10_000, 0, RENT], [bal(2, "500")], [bal(2, "0")], [burnIx(PAYOUT_KEY, "500")]), f);
+  assert.deepEqual([burn.kind, burn.bounty, burn.tokens, burn.lamports, burn.payer], ["delegate_burn", "b-001", "500", 10_000, SPONSOR]);
+  // the payout key moving the reserve anywhere but into a burn is money out, never a burn
+  const moved = classify(T([SPONSOR, PAYOUT_KEY, B, THIEF_ATA], [5e7, 0, RENT, RENT], [5e7 - 5000, 0, RENT, RENT], [bal(2, "500"), bal(3, "0", "Thief")], [bal(2, "0"), bal(3, "500", "Thief")]), f);
+  assert.equal(moved.kind, "out");
+  // Neon 9c: the same drain with the reserve loaded through an address lookup table still names the bounty
+  const viaTable = T([SPONSOR, PAYOUT_KEY, THIEF_ATA], [5e7, 0, RENT], [5e7 - 5000, 0, RENT], [bal(3, "500"), bal(2, "0", "Thief")], [bal(3, "0"), bal(2, "500", "Thief")]);
+  viaTable.meta.preBalances.push(RENT); viaTable.meta.postBalances.push(RENT);
+  viaTable.meta.loadedAddresses = { writable: [B], readonly: [] };
+  assert.deepEqual([classify(viaTable, f).kind, classify(viaTable, f).bounty], [moved.kind, moved.bounty]);
+  const rows = [open, burn, moved].map((r, i) => ({ ...r, sig: `s${i}` }));
+  assert.equal(unexplained(rows, []).length, 3, "each needs a written entry");
+  assert.equal(unexplained(rows, [{ sig: "s0", bounty: "b-001" }, { sig: "s1" }, { sig: "s2" }]).length, 0);
+  // the sponsor's SOL left the wallet once already (its float, an `out` row): the burn fee is not counted again
+  assert.equal(totals([open, burn]).spentOut, 2 * RENT + 5000, "the open's rent and fee are spent; the delegate burn's fee is the sponsor's");
+  assert.equal(totals([open, burn]).boughtLdr, 0);
+});

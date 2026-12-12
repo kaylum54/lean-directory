@@ -65,7 +65,7 @@ export function streamflowEscrow(contract) {
 export function classify(tx, f = FUND) {
   // A degraded RPC answer: never classify it (blockTime null would be written as 1970).
   if (!tx?.meta || tx.blockTime == null) throw new Error(`${tx?.transaction?.signatures?.[0] ?? "a transaction"} came back with no meta or block time; rerun, or use another --rpc`);
-  const keys = tx.transaction.message.accountKeys.map((k) => (typeof k === "string" ? k : k.pubkey));
+  const keys = [...tx.transaction.message.accountKeys.map((k) => (typeof k === "string" ? k : k.pubkey)), ...(tx.meta.loadedAddresses?.writable ?? []), ...(tx.meta.loadedAddresses?.readonly ?? [])]; // v0: lookup-table accounts follow the static keys
   const delta = (a) => {
     const i = keys.indexOf(a);
     return i < 0 ? 0 : tx.meta.postBalances[i] - tx.meta.preBalances[i];
@@ -108,8 +108,14 @@ export function classify(tx, f = FUND) {
     // An account created and funded in one transaction (mainnet tx open and fund-burn) holds $LDR the vault already
     // had: an account opened, not a buy.
     else if (t > 0n) legs.push({ kind: created ? (role === "reward" ? "bounty_account" : "burn_account") : role === "reward" ? "reward_buy" : "buy", lamports: -d, tokens: t.toString(), bounty });
+    // The payout key burning a reserve as its delegate (fund policy rule 5 as amended 12 Dec 2026): the sponsor pays the
+    // fee, so the row carries the sponsor's spend (`payer`), which left the wallet once already as the sponsor's float.
+    else if (role === "burn" && t < 0n && burned(a) === -t && keys[0] !== f.wallet) legs.push({ kind: "delegate_burn", lamports: -delta(keys[0]), tokens: (-t).toString(), bounty, payer: keys[0] });
     else if (role === "burn" && t < 0n) legs.push({ kind: burned(a) === -t ? "burn" : "out", lamports: -d, tokens: (-t).toString(), bounty });
   }
+  // Open since 12 Dec 2026: the reward account and its burn reserve created and funded in one transaction from $LDR
+  // the vault already had: the reserve leg is the burn set aside, not a separate buy or a bare account.
+  for (const l of legs) if (l.kind === "burn_account" && l.tokens && legs.some((x) => x.kind === "bounty_account" && x.tokens && x.bounty === l.bounty)) l.kind = "burn_reserve";
   // Each leg's bounty needs its own entry (fund-rules.mjs); the transaction's SOL stays on the row, counted once.
   const legList = legs.map(({ kind, bounty, tokens }) => ({ kind, bounty, tokens }));
   if (pump.some((x) => x.startsWith("ClaimSocialFeePda"))) {
