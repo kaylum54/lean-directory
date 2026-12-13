@@ -2675,7 +2675,7 @@ private def settle (rem : Std.U64) (rate : Std.U16) (p target : Std.U128)
       ok (.Ok ⟨i,out,p,fee⟩)
   else charge rate p i out
 
-private def atPrice (rem : Std.U64) (rate : Std.U16) (l cur target p : Std.U128)
+private noncomputable def atPrice (rem : Std.U64) (rate : Std.U16) (l cur target p : Std.U128)
     (input dir : Bool) (initial : AmountDeltaU64) : StepResult :=
   andThenRust (get_amount_unfixed_delta cur p l input dir) sameError fun unfixed => do
     let finish := fun fixed => settle rem rate p target input fixed unfixed
@@ -2687,7 +2687,7 @@ private def atPrice (rem : Std.U64) (rate : Std.U16) (l cur target p : Std.U128)
         finish fixed
     else recalc
 
-private def choosePrice (rem : Std.U64) (rate : Std.U16) (l cur target : Std.U128)
+private noncomputable def choosePrice (rem : Std.U64) (rate : Std.U16) (l cur target : Std.U128)
     (input dir : Bool) (initial : AmountDeltaU64) (budget : Std.U64) : StepResult := do
   let reaches ← initial.lte budget
   let finish := fun p => atPrice rem rate l cur target p input dir initial
