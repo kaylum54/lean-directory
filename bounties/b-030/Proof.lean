@@ -1307,7 +1307,7 @@ private def finishStep (index num_divisor_words i : Usize) (dividend : U256Muldi
     Result ((U256Muldiv × U256Muldiv) × Std.U64) := do
   let (dividend1, k) ←
     div_loop_loop1
-      core.ops.range.Range.mk 0#usize num_divisor_words index dividend divisor
+      (core.ops.range.Range.mk 0#usize num_divisor_words) index dividend divisor
       qhat1 0#u128
   let d_head ←
     if i = NUM_WORDS
@@ -1335,7 +1335,7 @@ private def finishStep (index num_divisor_words i : Usize) (dividend : U256Muldi
     let qhat2 ← qhat1 - 1#u128
     let (dividend3, k1) ←
       div_loop_loop2
-        core.ops.range.Range.mk 0#usize num_divisor_words index dividend2
+        (core.ops.range.Range.mk 0#usize num_divisor_words) index dividend2
         divisor 0#u128 t
     let i8 ← index + num_divisor_words
     let i9 ← U256Muldiv.get_word_u128 dividend3 i8
