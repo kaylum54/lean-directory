@@ -1363,5 +1363,47 @@
       "status": "indexed-external",
       "note": "Pinned to e5773aa (tag v0.2.1); lean-svm fork wali-hu/lean-svm d2b2680 (lsk's base 0b534f9 plus the BLS12-381 syscalls as opaque functions; no bv_decide), lsk 490190a. No sorry, native_decide or custom axiom in the package. Lean Directory's check under audit policy 4 (run 49093701076) counted 656 theorems in 27 default-build modules, none on non-standard axioms. Pool: P1 to P4 are proved on the model; P4 takes proof soundness and hash binding (A1, A2) as hypotheses. The refinement R is proved for the Lean deposit and withdraw handlers, so P1 to P4 hold for every history of successful handler runs from a fresh pool account, assuming the loader's account layout, the System Transfer spec and a verifier routine that meets A3. For the deployed Groth16 routine only the frame half of A3 is proved; its answer is tested. Entrypoint routing is proved. The compiled pool.so is not proved to refine its source. Vault: V1 to V3 are proved on its Lean handlers; its bytecode refinement (Spec.Auto.vault_refines, against lsk's sBPF model, which is tested against Agave and not proven, and covering only runs that finish) is in the Proof library, which lake build does not build and Lean Directory did not check. The Groth16 circuit and the curve-syscall model are tested, not proven. Demo trusted setup: anyone can forge withdrawal proofs. docs/DEVNET.md deploys both programs to devnet, upgradeable; no address is recorded at this commit. No third-party audit."
     }
+  },
+  {
+    "slug": "offcurve",
+    "packageName": "augustesirois/offcurve",
+    "version": "f3ee2b73fa8a618ef79af5c2402931d473818509",
+    "tier": "ecosystem",
+    "category": "defi",
+    "summary": "OTC desk for Solana tokens, written in Lean 4 and compiled to sBPF with lean-svm. Proved on its model for every run: tokens and SOL conserved, offers stay backed, takes pay fairly, fee at most 1%, only the seller can cancel.",
+    "license": "MIT",
+    "repository": {
+      "url": "https://github.com/augustesirois/offcurve",
+      "owner": "augustesirois",
+      "repo": "offcurve",
+      "defaultBranch": "main"
+    },
+    "github": {
+      "stars": 0,
+      "language": "Lean",
+      "pushedAt": "2026-12-14T07:29:35Z",
+      "indexedAt": "2026-12-14T00:00:00Z"
+    },
+    "lean": {
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "rootModule": "Otc",
+      "requiresMathlib": false
+    },
+    "solana": {
+      "programs": [
+        "System",
+        "SPL-Token",
+        "Token-2022"
+      ],
+      "useCase": "Sell tokens at a fixed SOL price without touching a pool, or use it as a worked example of a lean-svm program whose handlers are tied to a proven model."
+    },
+    "install": {
+      "cli": "git clone https://github.com/augustesirois/offcurve.git && cd offcurve && git checkout f3ee2b73fa8a618ef79af5c2402931d473818509 && lake build",
+      "lakeRequire": "[[require]]\nname = \"otc\"\ngit = \"https://github.com/augustesirois/offcurve\"\nrev = \"f3ee2b73fa8a618ef79af5c2402931d473818509\""
+    },
+    "verification": {
+      "status": "indexed-external",
+      "note": "Pinned to f3ee2b7; lean-svm 0b534f9, lean-solana-kit v0.2.0 (490190a). No sorry, native_decide or custom axiom in the package: audit-listing.mjs (policy 4) run locally counted 667 theorems, and every offcurve theorem rests only on propext, Quot.sound and Classical.choice. It flags 62 lemmas inside lean-svm itself (runtime and compiler lemmas proved with bv_decide's native mode); no offcurve theorem uses them. The invariants are proved on a Lean model of the desk. Link.lean proves the take and cancel handlers and the quote, fee, taker and expiry logic equal to the model; make, the token and System program calls and the compiled bytes are tested against the model, not proved. Mainnet program AAhcfd2SvzhgF3TTA6t9UrtBffKgD2aLmBVn9JK3r9a9, upgradeable for now."
+    }
   }
 ]

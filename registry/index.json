@@ -4,13 +4,13 @@
   "origin": "https://lean.directory",
   "tagline": "Every Lean tool for Solana, one API.",
   "altTagline": "The permissionless API for Lean on Solana.",
-  "generatedAt": "2026-12-13T11:07:12.591Z",
+  "generatedAt": "2026-12-14T12:53:28.023Z",
   "toolchain": "leanprover/lean4:v4.36.0",
-  "registrySha256": "38e56c28dd222b664ea210a8b280007cb3eb943898e1faa2e04f75a9db937169",
+  "registrySha256": "ebe2214dee891c2d57ab82791232f4258db0866116fd386992ba126349933af5",
   "stats": {
-    "totalTools": 41,
+    "totalTools": 42,
     "coreTools": 8,
-    "ecosystemTools": 33,
+    "ecosystemTools": 34,
     "communityTools": 0,
     "totalLeanFiles": 44,
     "totalTheorems": 241,
@@ -129,11 +129,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:02:09.020Z",
+        "verifiedAt": "2026-12-14T12:51:14.008Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 670,
-        "axiomAuditMs": 1455,
+        "lakeBuildMs": 6147,
+        "axiomAuditMs": 934,
         "leanFileCount": 8,
         "theoremCount": 46,
         "checkedTheoremCount": 46,
@@ -358,11 +358,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:03:25.277Z",
+        "verifiedAt": "2026-12-14T12:51:33.801Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 366,
-        "axiomAuditMs": 949,
+        "lakeBuildMs": 3507,
+        "axiomAuditMs": 876,
         "leanFileCount": 5,
         "theoremCount": 25,
         "checkedTheoremCount": 25,
@@ -537,11 +537,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:04:03.670Z",
+        "verifiedAt": "2026-12-14T12:51:57.417Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 336,
-        "axiomAuditMs": 1275,
+        "lakeBuildMs": 7360,
+        "axiomAuditMs": 940,
         "leanFileCount": 6,
         "theoremCount": 50,
         "checkedTheoremCount": 50,
@@ -775,11 +775,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:05:11.406Z",
+        "verifiedAt": "2026-12-14T12:52:17.452Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 501,
-        "axiomAuditMs": 2170,
+        "lakeBuildMs": 4249,
+        "axiomAuditMs": 864,
         "leanFileCount": 6,
         "theoremCount": 37,
         "checkedTheoremCount": 37,
@@ -974,11 +974,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:05:34.271Z",
+        "verifiedAt": "2026-12-14T12:52:31.414Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 242,
-        "axiomAuditMs": 840,
+        "lakeBuildMs": 3219,
+        "axiomAuditMs": 944,
         "leanFileCount": 3,
         "theoremCount": 11,
         "checkedTheoremCount": 11,
@@ -1132,11 +1132,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:05:52.442Z",
+        "verifiedAt": "2026-12-14T12:52:53.272Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 329,
-        "axiomAuditMs": 1061,
+        "lakeBuildMs": 5354,
+        "axiomAuditMs": 912,
         "leanFileCount": 6,
         "theoremCount": 17,
         "checkedTheoremCount": 17,
@@ -1315,11 +1315,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:06:53.837Z",
+        "verifiedAt": "2026-12-14T12:53:09.586Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 218,
-        "axiomAuditMs": 771,
+        "lakeBuildMs": 4045,
+        "axiomAuditMs": 914,
         "leanFileCount": 4,
         "theoremCount": 24,
         "checkedTheoremCount": 24,
@@ -1497,11 +1497,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:07:12.035Z",
+        "verifiedAt": "2026-12-14T12:53:28.000Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 329,
-        "axiomAuditMs": 2110,
+        "lakeBuildMs": 3121,
+        "axiomAuditMs": 847,
         "leanFileCount": 6,
         "theoremCount": 31,
         "checkedTheoremCount": 31,
@@ -4649,6 +4649,48 @@
             "theorems": 16
           }
         ]
+      }
+    },
+    {
+      "slug": "offcurve",
+      "packageName": "augustesirois/offcurve",
+      "version": "f3ee2b73fa8a618ef79af5c2402931d473818509",
+      "tier": "ecosystem",
+      "category": "defi",
+      "summary": "OTC desk for Solana tokens, written in Lean 4 and compiled to sBPF with lean-svm. Proved on its model for every run: tokens and SOL conserved, offers stay backed, takes pay fairly, fee at most 1%, only the seller can cancel.",
+      "license": "MIT",
+      "repository": {
+        "url": "https://github.com/augustesirois/offcurve",
+        "owner": "augustesirois",
+        "repo": "offcurve",
+        "defaultBranch": "main"
+      },
+      "github": {
+        "stars": 0,
+        "language": "Lean",
+        "pushedAt": "2026-12-14T07:29:35Z",
+        "indexedAt": "2026-12-14T00:00:00Z"
+      },
+      "lean": {
+        "toolchain": "leanprover/lean4:v4.36.0",
+        "rootModule": "Otc",
+        "requiresMathlib": false
+      },
+      "solana": {
+        "programs": [
+          "System",
+          "SPL-Token",
+          "Token-2022"
+        ],
+        "useCase": "Sell tokens at a fixed SOL price without touching a pool, or use it as a worked example of a lean-svm program whose handlers are tied to a proven model."
+      },
+      "install": {
+        "cli": "git clone https://github.com/augustesirois/offcurve.git && cd offcurve && git checkout f3ee2b73fa8a618ef79af5c2402931d473818509 && lake build",
+        "lakeRequire": "[[require]]\nname = \"otc\"\ngit = \"https://github.com/augustesirois/offcurve\"\nrev = \"f3ee2b73fa8a618ef79af5c2402931d473818509\""
+      },
+      "verification": {
+        "status": "indexed-external",
+        "note": "Pinned to f3ee2b7; lean-svm 0b534f9, lean-solana-kit v0.2.0 (490190a). No sorry, native_decide or custom axiom in the package: audit-listing.mjs (policy 4) run locally counted 667 theorems, and every offcurve theorem rests only on propext, Quot.sound and Classical.choice. It flags 62 lemmas inside lean-svm itself (runtime and compiler lemmas proved with bv_decide's native mode); no offcurve theorem uses them. The invariants are proved on a Lean model of the desk. Link.lean proves the take and cancel handlers and the quote, fee, taker and expiry logic equal to the model; make, the token and System program calls and the compiled bytes are tested against the model, not proved. Mainnet program AAhcfd2SvzhgF3TTA6t9UrtBffKgD2aLmBVn9JK3r9a9, upgradeable for now."
       }
     }
   ]
