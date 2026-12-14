@@ -1363,5 +1363,45 @@
       "status": "indexed-external",
       "note": "Pinned to e5773aa (tag v0.2.1); lean-svm fork wali-hu/lean-svm d2b2680 (lsk's base 0b534f9 plus the BLS12-381 syscalls as opaque functions; no bv_decide), lsk 490190a. No sorry, native_decide or custom axiom in the package. Lean Directory's check under audit policy 4 (run 49093701076) counted 656 theorems in 27 default-build modules, none on non-standard axioms. Pool: P1 to P4 are proved on the model; P4 takes proof soundness and hash binding (A1, A2) as hypotheses. The refinement R is proved for the Lean deposit and withdraw handlers, so P1 to P4 hold for every history of successful handler runs from a fresh pool account, assuming the loader's account layout, the System Transfer spec and a verifier routine that meets A3. For the deployed Groth16 routine only the frame half of A3 is proved; its answer is tested. Entrypoint routing is proved. The compiled pool.so is not proved to refine its source. Vault: V1 to V3 are proved on its Lean handlers; its bytecode refinement (Spec.Auto.vault_refines, against lsk's sBPF model, which is tested against Agave and not proven, and covering only runs that finish) is in the Proof library, which lake build does not build and Lean Directory did not check. The Groth16 circuit and the curve-syscall model are tested, not proven. Demo trusted setup: anyone can forge withdrawal proofs. docs/DEVNET.md deploys both programs to devnet, upgradeable; no address is recorded at this commit. No third-party audit."
     }
+  },
+  {
+    "slug": "lean-prover-7b",
+    "packageName": "Solizardking/lean-prover-pub",
+    "version": "2c16edb20a42525f85468117c219ab9f9604c5ee",
+    "tier": "ecosystem",
+    "category": "agent",
+    "summary": "Public Lean 4 proof-checking starter for Solana accounting: modeled lamport conservation, fee reserves, and rounded basis-point fees.",
+    "license": "MIT",
+    "repository": {
+      "url": "https://github.com/Solizardking/lean-prover-pub",
+      "owner": "Solizardking",
+      "repo": "lean-prover-pub",
+      "defaultBranch": "main"
+    },
+    "github": {
+      "stars": 0,
+      "language": "Lean",
+      "pushedAt": "2026-12-13T21:37:07Z",
+      "indexedAt": "2026-12-13T00:00:00Z"
+    },
+    "lean": {
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "rootModule": "LeanProverPub",
+      "requiresMathlib": false
+    },
+    "solana": {
+      "programs": [
+        "System (abstract accounting model)"
+      ],
+      "useCase": "Use small Lean 4 examples to check transfer and fee-accounting properties before modeling a Solana program."
+    },
+    "install": {
+      "cli": "git clone https://github.com/Solizardking/lean-prover-pub.git && cd lean-prover-pub && git checkout 2c16edb20a42525f85468117c219ab9f9604c5ee && lake build",
+      "lakeRequire": "[[require]]\nname = \"leanProverPub\"\ngit = \"https://github.com/Solizardking/lean-prover-pub\"\nrev = \"2c16edb20a42525f85468117c219ab9f9604c5ee\""
+    },
+    "verification": {
+      "status": "indexed-external",
+      "note": "Three named examples over natural numbers. No hosted prover, model weights, runtime arithmetic correspondence, or deployed bytecode certification is included."
+    }
   }
 ]

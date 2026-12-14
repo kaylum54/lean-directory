@@ -4,13 +4,13 @@
   "origin": "https://lean.directory",
   "tagline": "Every Lean tool for Solana, one API.",
   "altTagline": "The permissionless API for Lean on Solana.",
-  "generatedAt": "2026-12-13T11:07:12.591Z",
+  "generatedAt": "2026-12-13T21:38:37.906Z",
   "toolchain": "leanprover/lean4:v4.36.0",
-  "registrySha256": "38e56c28dd222b664ea210a8b280007cb3eb943898e1faa2e04f75a9db937169",
+  "registrySha256": "3d4f89b53ce11e6f69fffb4e24d9e908aafd00cbb71e1be31bd85ba9d8f91d37",
   "stats": {
-    "totalTools": 41,
+    "totalTools": 42,
     "coreTools": 8,
-    "ecosystemTools": 33,
+    "ecosystemTools": 34,
     "communityTools": 0,
     "totalLeanFiles": 44,
     "totalTheorems": 241,
@@ -129,11 +129,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:02:09.020Z",
+        "verifiedAt": "2026-12-13T21:37:54.137Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 670,
-        "axiomAuditMs": 1455,
+        "lakeBuildMs": 180,
+        "axiomAuditMs": 342,
         "leanFileCount": 8,
         "theoremCount": 46,
         "checkedTheoremCount": 46,
@@ -358,11 +358,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:03:25.277Z",
+        "verifiedAt": "2026-12-13T21:38:00.511Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 366,
-        "axiomAuditMs": 949,
+        "lakeBuildMs": 153,
+        "axiomAuditMs": 363,
         "leanFileCount": 5,
         "theoremCount": 25,
         "checkedTheoremCount": 25,
@@ -537,11 +537,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:04:03.670Z",
+        "verifiedAt": "2026-12-13T21:38:08.232Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 336,
-        "axiomAuditMs": 1275,
+        "lakeBuildMs": 164,
+        "axiomAuditMs": 273,
         "leanFileCount": 6,
         "theoremCount": 50,
         "checkedTheoremCount": 50,
@@ -775,11 +775,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:05:11.406Z",
+        "verifiedAt": "2026-12-13T21:38:14.613Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 501,
-        "axiomAuditMs": 2170,
+        "lakeBuildMs": 151,
+        "axiomAuditMs": 327,
         "leanFileCount": 6,
         "theoremCount": 37,
         "checkedTheoremCount": 37,
@@ -974,11 +974,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:05:34.271Z",
+        "verifiedAt": "2026-12-13T21:38:19.217Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 242,
-        "axiomAuditMs": 840,
+        "lakeBuildMs": 149,
+        "axiomAuditMs": 285,
         "leanFileCount": 3,
         "theoremCount": 11,
         "checkedTheoremCount": 11,
@@ -1132,11 +1132,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:05:52.442Z",
+        "verifiedAt": "2026-12-13T21:38:26.636Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 329,
-        "axiomAuditMs": 1061,
+        "lakeBuildMs": 145,
+        "axiomAuditMs": 385,
         "leanFileCount": 6,
         "theoremCount": 17,
         "checkedTheoremCount": 17,
@@ -1315,11 +1315,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:06:53.837Z",
+        "verifiedAt": "2026-12-13T21:38:31.297Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 218,
-        "axiomAuditMs": 771,
+        "lakeBuildMs": 143,
+        "axiomAuditMs": 244,
         "leanFileCount": 4,
         "theoremCount": 24,
         "checkedTheoremCount": 24,
@@ -1497,11 +1497,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-13T11:07:12.035Z",
+        "verifiedAt": "2026-12-13T21:38:37.898Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 329,
-        "axiomAuditMs": 2110,
+        "lakeBuildMs": 151,
+        "axiomAuditMs": 221,
         "leanFileCount": 6,
         "theoremCount": 31,
         "checkedTheoremCount": 31,
@@ -4649,6 +4649,46 @@
             "theorems": 16
           }
         ]
+      }
+    },
+    {
+      "slug": "lean-prover-7b",
+      "packageName": "Solizardking/lean-prover-pub",
+      "version": "2c16edb20a42525f85468117c219ab9f9604c5ee",
+      "tier": "ecosystem",
+      "category": "agent",
+      "summary": "Public Lean 4 proof-checking starter for Solana accounting: modeled lamport conservation, fee reserves, and rounded basis-point fees.",
+      "license": "MIT",
+      "repository": {
+        "url": "https://github.com/Solizardking/lean-prover-pub",
+        "owner": "Solizardking",
+        "repo": "lean-prover-pub",
+        "defaultBranch": "main"
+      },
+      "github": {
+        "stars": 0,
+        "language": "Lean",
+        "pushedAt": "2026-12-13T21:37:07Z",
+        "indexedAt": "2026-12-13T00:00:00Z"
+      },
+      "lean": {
+        "toolchain": "leanprover/lean4:v4.36.0",
+        "rootModule": "LeanProverPub",
+        "requiresMathlib": false
+      },
+      "solana": {
+        "programs": [
+          "System (abstract accounting model)"
+        ],
+        "useCase": "Use small Lean 4 examples to check transfer and fee-accounting properties before modeling a Solana program."
+      },
+      "install": {
+        "cli": "git clone https://github.com/Solizardking/lean-prover-pub.git && cd lean-prover-pub && git checkout 2c16edb20a42525f85468117c219ab9f9604c5ee && lake build",
+        "lakeRequire": "[[require]]\nname = \"leanProverPub\"\ngit = \"https://github.com/Solizardking/lean-prover-pub\"\nrev = \"2c16edb20a42525f85468117c219ab9f9604c5ee\""
+      },
+      "verification": {
+        "status": "indexed-external",
+        "note": "Three named examples over natural numbers. No hosted prover, model weights, runtime arithmetic correspondence, or deployed bytecode certification is included."
       }
     }
   ]
