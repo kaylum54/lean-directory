@@ -63,7 +63,6 @@ lemma and_mod_pow (x n : ℕ) : x &&& (2^n - 1) = x % 2^n := by
   intro i
   simp
 
-@[step]
 theorem lo_u128_spec (x : U128) :
     U128.Insts.Orca_whirlpool_mathMathU256_mathLoHi.lo_u128 x ⦃ z => z.val = x.val % 2^64 ⦄ := by
   unfold U128.Insts.Orca_whirlpool_mathMathU256_mathLoHi.lo_u128
@@ -72,7 +71,6 @@ theorem lo_u128_spec (x : U128) :
   rw [show (18446744073709551615 : ℕ) = 2^64 - 1 by norm_num, and_mod_pow]
   norm_num
 
-@[step]
 theorem lo_spec (x : U128) :
     U128.Insts.Orca_whirlpool_mathMathU256_mathLoHi.lo x ⦃ z => z.val = x.val % 2^64 ⦄ := by
   unfold U128.Insts.Orca_whirlpool_mathMathU256_mathLoHi.lo
@@ -81,21 +79,24 @@ theorem lo_spec (x : U128) :
   rw [show (18446744073709551615 : ℕ) = 2^64 - 1 by norm_num, and_mod_pow]
   norm_num
 
-@[step]
 theorem hi_spec (x : U128) :
     U128.Insts.Orca_whirlpool_mathMathU256_mathLoHi.hi x ⦃ z => z.val = x.val / 2^64 ⦄ := by
   unfold U128.Insts.Orca_whirlpool_mathMathU256_mathLoHi.hi
   simp only [math.u256_math.U64_RESOLUTION]
+  have hstep1_lo_u128_spec := @lo_u128_spec
+  have hstep1_lo_spec := @lo_spec
   step
   have hx : x.val < 2^128 := by scalar_tac
   simp [Nat.shiftRight_eq_div_pow] at i_post ⊢
   omega
 
-@[step]
 theorem hi_lo_spec (hi lo : U64) :
     math.u256_math.hi_lo hi lo ⦃ z => z.val = hi.val * 2^64 + lo.val ⦄ := by
   unfold math.u256_math.hi_lo
   simp only [math.u256_math.U64_RESOLUTION]
+  have hstep2_lo_u128_spec := @lo_u128_spec
+  have hstep2_lo_spec := @lo_spec
+  have hstep2_hi_spec := @hi_spec
   step*
   have hhi : hi.val < 2^64 := by scalar_tac
   have hlo : lo.val < 2^64 := by scalar_tac
@@ -115,10 +116,13 @@ theorem new_words_spec (h l : U128) :
       (w.items.val.map UScalar.val) =
         [l.val % 2^64, l.val / 2^64, h.val % 2^64, h.val / 2^64] ⦄ := by
   unfold math.u256_math.U256Muldiv.new
+  have hstep3_lo_u128_spec := @lo_u128_spec
+  have hstep3_lo_spec := @lo_spec
+  have hstep3_hi_spec := @hi_spec
+  have hstep3_hi_lo_spec := @hi_lo_spec
   step*
   simp [i_post, i1_post, i2_post, i3_post]
 
-@[step]
 theorem new_spec (h l : U128) :
     math.u256_math.U256Muldiv.new h l ⦃ w => val256 w = h.val * 2^128 + l.val ⦄ := by
   apply Aeneas.Std.WP.spec_mono (new_words_spec h l)
@@ -128,28 +132,43 @@ theorem new_spec (h l : U128) :
   simp [val256, hw]
   omega
 
-@[step]
 theorem copy_spec (w : U256) : math.u256_math.U256Muldiv.copy w ⦃ w' => w' = w ⦄ := by
   unfold math.u256_math.U256Muldiv.copy
+  have hstep4_lo_u128_spec := @lo_u128_spec
+  have hstep4_lo_spec := @lo_spec
+  have hstep4_hi_spec := @hi_spec
+  have hstep4_hi_lo_spec := @hi_lo_spec
+  have hstep4_new_spec := @new_spec
   step*
   rw [s2_post, s1_post, to_slice_mut_back_post]
   cases w
   simp [Array.from_slice, Array.to_slice]
 
-@[step]
 theorem get_word_spec (w : U256) (i : Usize) (hi : i.val < 4) :
     math.u256_math.U256Muldiv.get_word w i ⦃ z => z.val = word w i.val ⦄ := by
   unfold math.u256_math.U256Muldiv.get_word
+  have hstep5_lo_u128_spec := @lo_u128_spec
+  have hstep5_lo_spec := @lo_spec
+  have hstep5_hi_spec := @hi_spec
+  have hstep5_hi_lo_spec := @hi_lo_spec
+  have hstep5_new_spec := @new_spec
+  have hstep5_copy_spec := @copy_spec
   step*
   obtain ⟨a,b,c,d,hw⟩ := words4 w
   set k := i.val with hk
   interval_cases k <;> simp [word, hw, z_post, ← hk]
 
-@[step]
 theorem get_word_u128_spec (w : U256) (idx : Usize) (hi : idx.val < 4) :
     math.u256_math.U256Muldiv.get_word_u128 w idx ⦃ z => z.val = word w idx.val ⦄ := by
   have hi' := hi
   unfold math.u256_math.U256Muldiv.get_word_u128
+  have hstep6_lo_u128_spec := @lo_u128_spec
+  have hstep6_lo_spec := @lo_spec
+  have hstep6_hi_spec := @hi_spec
+  have hstep6_hi_lo_spec := @hi_lo_spec
+  have hstep6_new_spec := @new_spec
+  have hstep6_copy_spec := @copy_spec
+  have hstep6_get_word_spec := @get_word_spec
   step*
   obtain ⟨a,b,c,d,hw⟩ := words4 w
   set k := idx.val with hk
@@ -164,13 +183,20 @@ lemma word_set {w w' : U256} {i : Usize} {x : U64}
   interval_cases h1 : idx <;> interval_cases h2 : i.val <;>
     simp [word, hw, hw']
 
-@[step]
 theorem update_word_spec (w : U256) (i : Usize) (x : U64) (hi : i.val < 4) :
     math.u256_math.U256Muldiv.update_word w i x ⦃ w' =>
       val256 w' + word w i.val * 2^(64*i.val) = val256 w + x.val * 2^(64*i.val) ∧
       (∀ j : ℕ, j < 4 → j ≠ i.val → word w' j = word w j) ∧
       word w' i.val = x.val ⦄ := by
   unfold math.u256_math.U256Muldiv.update_word
+  have hstep7_lo_u128_spec := @lo_u128_spec
+  have hstep7_lo_spec := @lo_spec
+  have hstep7_hi_spec := @hi_spec
+  have hstep7_hi_lo_spec := @hi_lo_spec
+  have hstep7_new_spec := @new_spec
+  have hstep7_copy_spec := @copy_spec
+  have hstep7_get_word_spec := @get_word_spec
+  have hstep7_get_word_u128_spec := @get_word_u128_spec
   step*
   have hw' : ({ items := a } : U256).items.val = w.items.val.set i.val x := by
     simp [a_post]
@@ -186,14 +212,13 @@ theorem update_word_spec (w : U256) (i : Usize) (x : U64) (hi : i.val < 4) :
   rw [val256_eq, val256_eq, h0, h1, h2, h3]
   interval_cases h : i.val <;> simp <;> omega
 
-@[step]
 theorem rev_range_next_spec
     (s : core.iter.adapters.rev.Rev (core.ops.range.Range Usize)) :
     core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.next
       (core.ops.range.Range.Insts.DoubleEndedIterator core.iter.range.StepUsize) s
       ⦃ p => if s.iter.start.val < s.iter.end.val then
           ∃ e : Usize, p.1 = some e ∧ e.val = s.iter.end.val - 1 ∧
-            p.2.iter = { start := s.iter.start, «end» := e }
+            p.2.iter = ⟨s.iter.start, e⟩
         else p.1 = none ∧ p.2.iter = s.iter ⦄ := by
   cases s with
   | mk r =>
@@ -205,6 +230,15 @@ theorem rev_range_next_spec
         simp [hlt]
       rw [hlt']
       simp only [bind_ok, ↓reduceIte]
+      have hstep8_lo_u128_spec := @lo_u128_spec
+      have hstep8_lo_spec := @lo_spec
+      have hstep8_hi_spec := @hi_spec
+      have hstep8_hi_lo_spec := @hi_lo_spec
+      have hstep8_new_spec := @new_spec
+      have hstep8_copy_spec := @copy_spec
+      have hstep8_get_word_spec := @get_word_spec
+      have hstep8_get_word_u128_spec := @get_word_u128_spec
+      have hstep8_update_word_spec := @update_word_spec
       have hb : core.iter.range.Step.backward_checked core.iter.range.StepUsize r.end 1#usize =
           ok (some (UScalar.ofNatCore (r.end.val - 1)
             (by have := r.end.hBounds; omega))) := by
@@ -313,13 +347,22 @@ theorem num_words_loop_spec (arr : Std.Array U64 4#usize)
       exact hz i (by omega) hi4
   · exact ⟨hstart, hend, hzero⟩
 
-@[step]
 theorem num_words_spec (w : U256) :
     math.u256_math.U256Muldiv.num_words w ⦃ t =>
       t.val ≤ 4 ∧ val256 w < 2^(64*t.val) ∧
       (t.val = 0 → val256 w = 0) ∧
       (0 < t.val → 2^(64*(t.val-1)) ≤ val256 w) ⦄ := by
   unfold math.u256_math.U256Muldiv.num_words
+  have hstep9_lo_u128_spec := @lo_u128_spec
+  have hstep9_lo_spec := @lo_spec
+  have hstep9_hi_spec := @hi_spec
+  have hstep9_hi_lo_spec := @hi_lo_spec
+  have hstep9_new_spec := @new_spec
+  have hstep9_copy_spec := @copy_spec
+  have hstep9_get_word_spec := @get_word_spec
+  have hstep9_get_word_u128_spec := @get_word_u128_spec
+  have hstep9_update_word_spec := @update_word_spec
+  have hstep9_rev_range_next_spec := @rev_range_next_spec
   step*
   have hstart : iter.iter.start.val = 0 := by simp [iter_post]
   have hend : iter.iter.end.val = 4 := by simp [iter_post, s_post]
@@ -371,6 +414,17 @@ theorem try_into_u128_spec (w : U256) (hw : val256 w < 2^128) :
     interval_cases h : i.val <;> norm_num at hge hw <;> omega
   have hnot : ¬ (i > 2#usize) := by scalar_tac
   rw [if_neg hnot]
+  have hstep10_lo_u128_spec := @lo_u128_spec
+  have hstep10_lo_spec := @lo_spec
+  have hstep10_hi_spec := @hi_spec
+  have hstep10_hi_lo_spec := @hi_lo_spec
+  have hstep10_new_spec := @new_spec
+  have hstep10_copy_spec := @copy_spec
+  have hstep10_get_word_spec := @get_word_spec
+  have hstep10_get_word_u128_spec := @get_word_u128_spec
+  have hstep10_update_word_spec := @update_word_spec
+  have hstep10_rev_range_next_spec := @rev_range_next_spec
+  have hstep10_num_words_spec := @num_words_spec
   step*
   · simp [math.u256_math.U64_RESOLUTION]
   refine ⟨i6, rfl, ?_⟩
@@ -562,10 +616,43 @@ theorem shift_left_loop1_spec (s : U32) (w : U256)
       have he3 : e.val ≤ 3 := by omega
       have hend1 : iter1.iter.end.val = e.val := by rw [hiter]
       have hstart1 : iter1.iter.start.val = 1 := by rw [hiter]; exact hstart
+      have hstep11_lo_u128_spec := @lo_u128_spec
+      have hstep11_lo_spec := @lo_spec
+      have hstep11_hi_spec := @hi_spec
+      have hstep11_hi_lo_spec := @hi_lo_spec
+      have hstep11_new_spec := @new_spec
+      have hstep11_copy_spec := @copy_spec
+      have hstep11_get_word_spec := @get_word_spec
+      have hstep11_get_word_u128_spec := @get_word_u128_spec
+      have hstep11_update_word_spec := @update_word_spec
+      have hstep11_rev_range_next_spec := @rev_range_next_spec
+      have hstep11_num_words_spec := @num_words_spec
       step*
       · simp [math.u256_math.U64_RESOLUTION]; omega
+      have hstep12_lo_u128_spec := @lo_u128_spec
+      have hstep12_lo_spec := @lo_spec
+      have hstep12_hi_spec := @hi_spec
+      have hstep12_hi_lo_spec := @hi_lo_spec
+      have hstep12_new_spec := @new_spec
+      have hstep12_copy_spec := @copy_spec
+      have hstep12_get_word_spec := @get_word_spec
+      have hstep12_get_word_u128_spec := @get_word_u128_spec
+      have hstep12_update_word_spec := @update_word_spec
+      have hstep12_rev_range_next_spec := @rev_range_next_spec
+      have hstep12_num_words_spec := @num_words_spec
       step*
       · simp [math.u256_math.U64_RESOLUTION] at i5_post ⊢; omega
+      have hstep13_lo_u128_spec := @lo_u128_spec
+      have hstep13_lo_spec := @lo_spec
+      have hstep13_hi_spec := @hi_spec
+      have hstep13_hi_lo_spec := @hi_lo_spec
+      have hstep13_new_spec := @new_spec
+      have hstep13_copy_spec := @copy_spec
+      have hstep13_get_word_spec := @get_word_spec
+      have hstep13_get_word_u128_spec := @get_word_u128_spec
+      have hstep13_update_word_spec := @update_word_spec
+      have hstep13_rev_range_next_spec := @rev_range_next_spec
+      have hstep13_num_words_spec := @num_words_spec
       step*
       have hi1 : i1.val = word w e.val := by
         have h1 : i1.val = word p.2 e.val := by
@@ -661,10 +748,43 @@ theorem shift_right_loop1_spec (s : U32) (w : U256)
       subst ho
       set e := p.1.start with he_def
       have he2 : e.val ≤ 2 := by omega
+      have hstep14_lo_u128_spec := @lo_u128_spec
+      have hstep14_lo_spec := @lo_spec
+      have hstep14_hi_spec := @hi_spec
+      have hstep14_hi_lo_spec := @hi_lo_spec
+      have hstep14_new_spec := @new_spec
+      have hstep14_copy_spec := @copy_spec
+      have hstep14_get_word_spec := @get_word_spec
+      have hstep14_get_word_u128_spec := @get_word_u128_spec
+      have hstep14_update_word_spec := @update_word_spec
+      have hstep14_rev_range_next_spec := @rev_range_next_spec
+      have hstep14_num_words_spec := @num_words_spec
       step*
       · simp [math.u256_math.U64_RESOLUTION]; omega
+      have hstep15_lo_u128_spec := @lo_u128_spec
+      have hstep15_lo_spec := @lo_spec
+      have hstep15_hi_spec := @hi_spec
+      have hstep15_hi_lo_spec := @hi_lo_spec
+      have hstep15_new_spec := @new_spec
+      have hstep15_copy_spec := @copy_spec
+      have hstep15_get_word_spec := @get_word_spec
+      have hstep15_get_word_u128_spec := @get_word_u128_spec
+      have hstep15_update_word_spec := @update_word_spec
+      have hstep15_rev_range_next_spec := @rev_range_next_spec
+      have hstep15_num_words_spec := @num_words_spec
       step*
       · simp [math.u256_math.U64_RESOLUTION] at i5_post ⊢; omega
+      have hstep16_lo_u128_spec := @lo_u128_spec
+      have hstep16_lo_spec := @lo_spec
+      have hstep16_hi_spec := @hi_spec
+      have hstep16_hi_lo_spec := @hi_lo_spec
+      have hstep16_new_spec := @new_spec
+      have hstep16_copy_spec := @copy_spec
+      have hstep16_get_word_spec := @get_word_spec
+      have hstep16_get_word_u128_spec := @get_word_u128_spec
+      have hstep16_update_word_spec := @update_word_spec
+      have hstep16_rev_range_next_spec := @rev_range_next_spec
+      have hstep16_num_words_spec := @num_words_spec
       step*
       have hi1 : i1.val = word w e.val := by
         have h1 : i1.val = word p.2 e.val := by
@@ -833,11 +953,33 @@ theorem shift_left_spec (w : U256) (s : U32) (hs : s.val < 64) :
         ⦃ p => p.1 = s ∧ p.2 = result ⦄ :=
     fun result => shift_left_loop0_spec s result hs
   by_cases hs0 : s.val = 0
-  · step*
+  · have hstep17_lo_u128_spec := @lo_u128_spec
+    have hstep17_lo_spec := @lo_spec
+    have hstep17_hi_spec := @hi_spec
+    have hstep17_hi_lo_spec := @hi_lo_spec
+    have hstep17_new_spec := @new_spec
+    have hstep17_copy_spec := @copy_spec
+    have hstep17_get_word_spec := @get_word_spec
+    have hstep17_get_word_u128_spec := @get_word_u128_spec
+    have hstep17_update_word_spec := @update_word_spec
+    have hstep17_rev_range_next_spec := @rev_range_next_spec
+    have hstep17_num_words_spec := @num_words_spec
+    step*
     simp [hs0]
     rw [result1_post, result_post]
     exact (Nat.mod_eq_of_lt (val256_lt w)).symm
   · have hspos : 0 < s.val := by omega
+    have hstep18_lo_u128_spec := @lo_u128_spec
+    have hstep18_lo_spec := @lo_spec
+    have hstep18_hi_spec := @hi_spec
+    have hstep18_hi_lo_spec := @hi_lo_spec
+    have hstep18_new_spec := @new_spec
+    have hstep18_copy_spec := @copy_spec
+    have hstep18_get_word_spec := @get_word_spec
+    have hstep18_get_word_u128_spec := @get_word_u128_spec
+    have hstep18_update_word_spec := @update_word_spec
+    have hstep18_rev_range_next_spec := @rev_range_next_spec
+    have hstep18_num_words_spec := @num_words_spec
     have hloop1 : ∀ (iter : core.iter.adapters.rev.Rev (core.ops.range.Range Usize))
         (result : U256), iter.iter.start.val = 1 → iter.iter.end.val = 4 →
         math.u256_math.U256Muldiv.shift_left_loop1 iter s result
@@ -850,6 +992,17 @@ theorem shift_left_spec (w : U256) (s : U32) (hs : s.val < 64) :
     apply Aeneas.Std.WP.spec_bind
       (hloop1 iter w (by simp [iter_post]) (by simp [iter_post]))
     intro result2 result2_post
+    have hstep19_lo_u128_spec := @lo_u128_spec
+    have hstep19_lo_spec := @lo_spec
+    have hstep19_hi_spec := @hi_spec
+    have hstep19_hi_lo_spec := @hi_lo_spec
+    have hstep19_new_spec := @new_spec
+    have hstep19_copy_spec := @copy_spec
+    have hstep19_get_word_spec := @get_word_spec
+    have hstep19_get_word_u128_spec := @get_word_u128_spec
+    have hstep19_update_word_spec := @update_word_spec
+    have hstep19_rev_range_next_spec := @rev_range_next_spec
+    have hstep19_num_words_spec := @num_words_spec
     step*
     obtain ⟨hw0, hwords⟩ := result2_post
     have hw1 := hwords 1 (by norm_num) (by norm_num)
@@ -897,8 +1050,30 @@ theorem shift_right_spec (w : U256) (s : U32) (hs : s.val < 64) :
         ⦃ p => p.1 = s ∧ p.2 = result ⦄ :=
     fun result => shift_right_loop0_spec s result hs
   by_cases hs0 : s.val = 0
-  · step*
+  · have hstep20_lo_u128_spec := @lo_u128_spec
+    have hstep20_lo_spec := @lo_spec
+    have hstep20_hi_spec := @hi_spec
+    have hstep20_hi_lo_spec := @hi_lo_spec
+    have hstep20_new_spec := @new_spec
+    have hstep20_copy_spec := @copy_spec
+    have hstep20_get_word_spec := @get_word_spec
+    have hstep20_get_word_u128_spec := @get_word_u128_spec
+    have hstep20_update_word_spec := @update_word_spec
+    have hstep20_rev_range_next_spec := @rev_range_next_spec
+    have hstep20_num_words_spec := @num_words_spec
+    step*
   · have hspos : 0 < s.val := by omega
+    have hstep21_lo_u128_spec := @lo_u128_spec
+    have hstep21_lo_spec := @lo_spec
+    have hstep21_hi_spec := @hi_spec
+    have hstep21_hi_lo_spec := @hi_lo_spec
+    have hstep21_new_spec := @new_spec
+    have hstep21_copy_spec := @copy_spec
+    have hstep21_get_word_spec := @get_word_spec
+    have hstep21_get_word_u128_spec := @get_word_u128_spec
+    have hstep21_update_word_spec := @update_word_spec
+    have hstep21_rev_range_next_spec := @rev_range_next_spec
+    have hstep21_num_words_spec := @num_words_spec
     have hloop1 : ∀ (iter : core.ops.range.Range Usize) (result : U256),
         iter.start.val = 0 → iter.end.val = 3 →
         math.u256_math.U256Muldiv.shift_right_loop1 iter s result
@@ -909,8 +1084,19 @@ theorem shift_right_spec (w : U256) (s : U32) (hs : s.val < 64) :
     step*
     rw [shift_amount1_post, result1_post, result_post]
     apply Aeneas.Std.WP.spec_bind
-      (hloop1 { start := 0#usize, «end» := i2 } w (by simp) (by simp [i2_post]))
+      (hloop1 ⟨0#usize, i2⟩ w (by simp) (by simp [i2_post]))
     intro result2 result2_post
+    have hstep22_lo_u128_spec := @lo_u128_spec
+    have hstep22_lo_spec := @lo_spec
+    have hstep22_hi_spec := @hi_spec
+    have hstep22_hi_lo_spec := @hi_lo_spec
+    have hstep22_new_spec := @new_spec
+    have hstep22_copy_spec := @copy_spec
+    have hstep22_get_word_spec := @get_word_spec
+    have hstep22_get_word_u128_spec := @get_word_u128_spec
+    have hstep22_update_word_spec := @update_word_spec
+    have hstep22_rev_range_next_spec := @rev_range_next_spec
+    have hstep22_num_words_spec := @num_words_spec
     step*
     obtain ⟨hw3, hwords⟩ := result2_post
     have hw0 := hwords 0 (by norm_num)
@@ -1027,6 +1213,17 @@ theorem div_loop_loop0_spec
     obtain ⟨hd0', hrB, hc1, hc2, hqB, hH'⟩ := hinv
     simp only [] at hd0' hrB hc1 hc2 hqB hH' ⊢
     unfold math.u256_math.div_loop_loop0.body
+    have hstep23_lo_u128_spec := @lo_u128_spec
+    have hstep23_lo_spec := @lo_spec
+    have hstep23_hi_spec := @hi_spec
+    have hstep23_hi_lo_spec := @hi_lo_spec
+    have hstep23_new_spec := @new_spec
+    have hstep23_copy_spec := @copy_spec
+    have hstep23_get_word_spec := @get_word_spec
+    have hstep23_get_word_u128_spec := @get_word_u128_spec
+    have hstep23_update_word_spec := @update_word_spec
+    have hstep23_rev_range_next_spec := @rev_range_next_spec
+    have hstep23_num_words_spec := @num_words_spec
     step
     -- i = hi q
     have hi_val : i.val = q.val / 2^64 := i_post
@@ -1039,6 +1236,17 @@ theorem div_loop_loop0_spec
       rw [if_pos hi_ne]
       have hq1 : 1 ≤ q.val := by omega
       have hr1lt : r.val + vtop < 2^128 := by omega
+      have hstep24_lo_u128_spec := @lo_u128_spec
+      have hstep24_lo_spec := @lo_spec
+      have hstep24_hi_spec := @hi_spec
+      have hstep24_hi_lo_spec := @hi_lo_spec
+      have hstep24_new_spec := @new_spec
+      have hstep24_copy_spec := @copy_spec
+      have hstep24_get_word_spec := @get_word_spec
+      have hstep24_get_word_u128_spec := @get_word_u128_spec
+      have hstep24_update_word_spec := @update_word_spec
+      have hstep24_rev_range_next_spec := @rev_range_next_spec
+      have hstep24_num_words_spec := @num_words_spec
       step*
       · have hqhat1 : qhat1.val = q.val - 1 := by simp [qhat1_post]
         have hrhat1 : rhat1.val = r.val + vtop := by
@@ -1134,6 +1342,17 @@ theorem div_loop_loop0_spec
             omega
           omega
         have hHq0 : H < q.val * V := htest q.val r.val hd0' htest'
+        have hstep25_lo_u128_spec := @lo_u128_spec
+        have hstep25_lo_spec := @lo_spec
+        have hstep25_hi_spec := @hi_spec
+        have hstep25_hi_lo_spec := @hi_lo_spec
+        have hstep25_new_spec := @new_spec
+        have hstep25_copy_spec := @copy_spec
+        have hstep25_get_word_spec := @get_word_spec
+        have hstep25_get_word_u128_spec := @get_word_u128_spec
+        have hstep25_update_word_spec := @update_word_spec
+        have hstep25_rev_range_next_spec := @rev_range_next_spec
+        have hstep25_num_words_spec := @num_words_spec
         step*
         · have hqhat1 : qhat1.val = q.val - 1 := by simp [qhat1_post]
           have hrhat1 : rhat1.val = r.val + vtop := by
@@ -1271,8 +1490,30 @@ theorem div_loop_loop1_spec (index : Usize) (j t : ℕ) (hj : index.val = j)
       set v := word divisor i with hv_def
       have haB : a < 2^64 := word_lt cur (j+i) (by omega)
       have hvB : v < 2^64 := word_lt divisor i (by omega)
+      have hstep26_lo_u128_spec := @lo_u128_spec
+      have hstep26_lo_spec := @lo_spec
+      have hstep26_hi_spec := @hi_spec
+      have hstep26_hi_lo_spec := @hi_lo_spec
+      have hstep26_new_spec := @new_spec
+      have hstep26_copy_spec := @copy_spec
+      have hstep26_get_word_spec := @get_word_spec
+      have hstep26_get_word_u128_spec := @get_word_u128_spec
+      have hstep26_update_word_spec := @update_word_spec
+      have hstep26_rev_range_next_spec := @rev_range_next_spec
+      have hstep26_num_words_spec := @num_words_spec
       step*
       · simp [math.u256_math.U64_RESOLUTION]
+      have hstep27_lo_u128_spec := @lo_u128_spec
+      have hstep27_lo_spec := @lo_spec
+      have hstep27_hi_spec := @hi_spec
+      have hstep27_hi_lo_spec := @hi_lo_spec
+      have hstep27_new_spec := @new_spec
+      have hstep27_copy_spec := @copy_spec
+      have hstep27_get_word_spec := @get_word_spec
+      have hstep27_get_word_u128_spec := @get_word_u128_spec
+      have hstep27_update_word_spec := @update_word_spec
+      have hstep27_rev_range_next_spec := @rev_range_next_spec
+      have hstep27_num_words_spec := @num_words_spec
       step*
       · simp [math.u256_math.U64_RESOLUTION]
       have hi1v : i1.val = v := i1_post
@@ -1444,6 +1685,17 @@ theorem div_loop_loop2_spec (index : Usize) (j t : ℕ) (hj : index.val = j)
       set v := word divisor i with hv_def
       have haB : a < 2^64 := word_lt cur (j+i) (by omega)
       have hvB : v < 2^64 := word_lt divisor i (by omega)
+      have hstep28_lo_u128_spec := @lo_u128_spec
+      have hstep28_lo_spec := @lo_spec
+      have hstep28_hi_spec := @hi_spec
+      have hstep28_hi_lo_spec := @hi_lo_spec
+      have hstep28_new_spec := @new_spec
+      have hstep28_copy_spec := @copy_spec
+      have hstep28_get_word_spec := @get_word_spec
+      have hstep28_get_word_u128_spec := @get_word_u128_spec
+      have hstep28_update_word_spec := @update_word_spec
+      have hstep28_rev_range_next_spec := @rev_range_next_spec
+      have hstep28_num_words_spec := @num_words_spec
       step*
       · simp [math.u256_math.U64_RESOLUTION]
       have hi1v : i1.val = j + i := by
@@ -1581,6 +1833,17 @@ theorem div_loop0_spec (dividend divisor quotient : U256) (e : ℕ)
       subst hoj
       have hj : j.val = e' - 1 := hjval
       have hj4 : j.val < 4 := by omega
+      have hstep29_lo_u128_spec := @lo_u128_spec
+      have hstep29_lo_spec := @lo_spec
+      have hstep29_hi_spec := @hi_spec
+      have hstep29_hi_lo_spec := @hi_lo_spec
+      have hstep29_new_spec := @new_spec
+      have hstep29_copy_spec := @copy_spec
+      have hstep29_get_word_spec := @get_word_spec
+      have hstep29_get_word_u128_spec := @get_word_u128_spec
+      have hstep29_update_word_spec := @update_word_spec
+      have hstep29_rev_range_next_spec := @rev_range_next_spec
+      have hstep29_num_words_spec := @num_words_spec
       step*
       · have hd2 : d2.val = word divisor 0 := d2_post
         have hq_val : q.val = d1.val / word divisor 0 := by
@@ -1592,6 +1855,17 @@ theorem div_loop0_spec (dividend divisor quotient : U256) (e : ℕ)
         have hmax : U128.max = 2^128 - 1 := by simp [U128.max, U128.numBits]
         have hr_eq : d2.val * q.val = word divisor 0 * q.val := by rw [hd2]
         omega
+      have hstep30_lo_u128_spec := @lo_u128_spec
+      have hstep30_lo_spec := @lo_spec
+      have hstep30_hi_spec := @hi_spec
+      have hstep30_hi_lo_spec := @hi_lo_spec
+      have hstep30_new_spec := @new_spec
+      have hstep30_copy_spec := @copy_spec
+      have hstep30_get_word_spec := @get_word_spec
+      have hstep30_get_word_u128_spec := @get_word_u128_spec
+      have hstep30_update_word_spec := @update_word_spec
+      have hstep30_rev_range_next_spec := @rev_range_next_spec
+      have hstep30_num_words_spec := @num_words_spec
       step*
       · have hd2 : d2.val = word divisor 0 := d2_post
         have hq_val : q.val = d1.val / word divisor 0 := by
@@ -2090,7 +2364,7 @@ theorem div_loop_ok (index numd : Usize) (j t : ℕ)
         let qhat1 ← math.u256_math.div_loop_loop0 d1 qhat rhat d1_2 cmp1 cmp2
         let (dividend1, k) ←
           math.u256_math.div_loop_loop1
-            { start := 0#usize, «end» := numd } index dividend divisor
+            ⟨0#usize, numd⟩ index dividend divisor
             qhat1 0#u128
         let d_head ←
           if i = math.u256_math.NUM_WORDS
@@ -2118,7 +2392,7 @@ theorem div_loop_ok (index numd : Usize) (j t : ℕ)
           let qhat2 ← qhat1 - 1#u128
           let (dividend3, k1) ←
             math.u256_math.div_loop_loop2
-              { start := 0#usize, «end» := numd } index dividend2
+              ⟨0#usize, numd⟩ index dividend2
               divisor 0#u128 t_1
           let i8 ← index + numd
           let i9 ← math.u256_math.U256Muldiv.get_word_u128 dividend3 i8
@@ -2504,7 +2778,7 @@ theorem div_loop_ok (index numd : Usize) (j t : ℕ)
     knuth_qV_le ht2 hVdecomp hHdecomp hd0eq1 hcmp_q1 hq1_le hVge
   obtain ⟨⟨dividend1, k⟩, hmulsub, h⟩ := spec_bind_ok
     (div_loop_loop1_spec index j t hj dividend divisor qhat1 hq1_lt hjt
-      { start := 0#usize, «end» := numd } (by simp) (by simp [ht])) h
+      ⟨0#usize, numd⟩ (by simp) (by simp [ht])) h
   obtain ⟨K, hK_le, hK_lt, hmulsub_eq, hk_eq, hmulsub_words⟩ := hmulsub
   have hVmod_t : val256 divisor % 2^(64*t) = V := Nat.mod_eq_of_lt hVhi
   rw [hVmod_t] at hmulsub_eq
@@ -2549,6 +2823,17 @@ theorem div_loop_ok (index numd : Usize) (j t : ℕ)
         (usize_add_spec' (a := index) (b := numd) (by omega)) ?_
       intro i8 hi8
       rw [hj, ht] at hi8
+      have hstep31_lo_u128_spec := @lo_u128_spec
+      have hstep31_lo_spec := @lo_spec
+      have hstep31_hi_spec := @hi_spec
+      have hstep31_hi_lo_spec := @hi_lo_spec
+      have hstep31_new_spec := @new_spec
+      have hstep31_copy_spec := @copy_spec
+      have hstep31_get_word_spec := @get_word_spec
+      have hstep31_get_word_u128_spec := @get_word_u128_spec
+      have hstep31_update_word_spec := @update_word_spec
+      have hstep31_rev_range_next_spec := @rev_range_next_spec
+      have hstep31_num_words_spec := @num_words_spec
       step*
 
 
@@ -2735,7 +3020,7 @@ theorem div_loop_ok (index numd : Usize) (j t : ℕ)
       omega
     obtain ⟨⟨dividend3, k1⟩, haddback, h⟩ := spec_bind_ok
       (div_loop_loop2_spec index j t hj dividend2 divisor t_1 hjt
-        { start := 0#usize, «end» := numd } (by simp) (by simp [ht])) h
+        ⟨0#usize, numd⟩ (by simp) (by simp [ht])) h
     obtain ⟨c, hc_le, hadd_eq, hk1_eq, hadd_words⟩ := haddback
     rw [hVmod_t] at hadd_eq
     obtain ⟨i8, hi8, h⟩ := spec_bind_ok
@@ -3229,7 +3514,7 @@ theorem div_val_spec (n d q r : U256) (return_remainder : Bool)
                 core.iter.range.StepUsize)
                 (core.ops.range.Range.Insts.DoubleEndedIterator
                 core.iter.range.StepUsize)
-                { start := 0#usize, «end» := ndvd } ⦃ z =>
+                ⟨0#usize, ndvd⟩ ⦃ z =>
                 z.iter.start.val = 0 ∧ z.iter.end.val = ndvd.val ⦄ by
               apply Aeneas.Std.WP.spec_mono
                 (core.iter.traits.iterator.Iterator.rev.trait_default.spec _ _ _)
@@ -3393,11 +3678,33 @@ theorem div_val_spec (n d q r : U256) (return_remainder : Bool)
                     (show (math.u256_math.U64_RESOLUTION - s) ⦃ z =>
                         z.val = 64 - s.val ⦄ by
                       unfold math.u256_math.U64_RESOLUTION
+                      have hstep32_lo_u128_spec := @lo_u128_spec
+                      have hstep32_lo_spec := @lo_spec
+                      have hstep32_hi_spec := @hi_spec
+                      have hstep32_hi_lo_spec := @hi_lo_spec
+                      have hstep32_new_spec := @new_spec
+                      have hstep32_copy_spec := @copy_spec
+                      have hstep32_get_word_spec := @get_word_spec
+                      have hstep32_get_word_u128_spec := @get_word_u128_spec
+                      have hstep32_update_word_spec := @update_word_spec
+                      have hstep32_rev_range_next_spec := @rev_range_next_spec
+                      have hstep32_num_words_spec := @num_words_spec
                       step*) ?_
                   intro i5 hi5
                   refine Aeneas.Std.WP.spec_bind
                     (show (i4 >>> i5) ⦃ z =>
                         z.val = word n 3 / 2^(64 - s.val) ⦄ by
+                      have hstep33_lo_u128_spec := @lo_u128_spec
+                      have hstep33_lo_spec := @lo_spec
+                      have hstep33_hi_spec := @hi_spec
+                      have hstep33_hi_lo_spec := @hi_lo_spec
+                      have hstep33_new_spec := @new_spec
+                      have hstep33_copy_spec := @copy_spec
+                      have hstep33_get_word_spec := @get_word_spec
+                      have hstep33_get_word_u128_spec := @get_word_u128_spec
+                      have hstep33_update_word_spec := @update_word_spec
+                      have hstep33_rev_range_next_spec := @rev_range_next_spec
+                      have hstep33_num_words_spec := @num_words_spec
                       step*) ?_
                   intro carry1 hcarry1
                   simp only [WP.spec_ok]
@@ -3437,7 +3744,7 @@ theorem div_val_spec (n d q r : U256) (return_remainder : Bool)
                 (core.iter.traits.iterator.IteratorRange
                 core.iter.range.StepUsize)
                 (core.ops.range.Range.Insts.DoubleEndedIterator
-                core.iter.range.StepUsize) { start := 0#usize, «end» := i5 }
+                core.iter.range.StepUsize) ⟨0#usize, i5⟩
             let (dividend3, quotient1) ←
               math.u256_math.U256Muldiv.div_loop1 iter divisor1 dividend2
                 quotient0 ndvs carrySpace
@@ -3465,7 +3772,7 @@ theorem div_val_spec (n d q r : U256) (return_remainder : Bool)
                 core.iter.range.StepUsize)
                 (core.ops.range.Range.Insts.DoubleEndedIterator
                 core.iter.range.StepUsize)
-                { start := 0#usize, «end» := i5 } ⦃ z =>
+                ⟨0#usize, i5⟩ ⦃ z =>
                 z.iter.start.val = 0 ∧
                 z.iter.end.val = ndvd.val - ndvs.val + 1 ⦄ by
               apply Aeneas.Std.WP.spec_mono
