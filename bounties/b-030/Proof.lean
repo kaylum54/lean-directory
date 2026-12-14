@@ -4158,12 +4158,12 @@ lemma val256_eq_foldr (x : U256) :
 end B030
 
 theorem orca_whirlpool_math.math.u256_math.U256Muldiv.div_ok_spec
-    (n d q r: orca_whirlpool_math.math.u256_math.U256Muldiv) (return_remainder: Bool)
-    (h: orca_whirlpool_math.math.u256_math.U256Muldiv.div n d return_remainder =
-      Aeneas.Std.Result.ok (q, r)):
-    let v: orca_whirlpool_math.math.u256_math.U256Muldiv → Nat:=
-      fun x => x.items.val.foldr (fun (w: Aeneas.Std.U64) (acc: Nat) => w.val + 2 ^ 64 * acc) 0
-    v q = v n / v d ∧ v r = (if return_remainder then v n % v d else 0):= by
+    (n d q r : orca_whirlpool_math.math.u256_math.U256Muldiv) (return_remainder : Bool)
+    (h : orca_whirlpool_math.math.u256_math.U256Muldiv.div n d return_remainder =
+      Aeneas.Std.Result.ok (q, r)) :
+    let v : orca_whirlpool_math.math.u256_math.U256Muldiv → Nat :=
+      fun x => x.items.val.foldr (fun (w : Aeneas.Std.U64) (acc : Nat) => w.val + 2 ^ 64 * acc) 0
+    v q = v n / v d ∧ v r = (if return_remainder then v n % v d else 0) := by
   have hval := B030.div_val_spec n d q r return_remainder h
   simp only [← B030.val256_eq_foldr]
   exact hval
