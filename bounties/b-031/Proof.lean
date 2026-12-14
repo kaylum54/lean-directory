@@ -845,7 +845,7 @@ theorem copy_spec (w : U256) : math.u256_math.U256Muldiv.copy w ⦃ w' => w' = w
 
 theorem shift_word_right_loop_spec (a b c d : U64) (self result : U256)
     (hself : self.items.val = [a,b,c,d]) (hres0 : result.items.val = [0#u64,0#u64,0#u64,0#u64]) :
-    math.u256_math.U256Muldiv.shift_word_right_loop { start := 0#usize, «end» := 3#usize }
+    math.u256_math.U256Muldiv.shift_word_right_loop ⟨0#usize, 3#usize⟩
       self result
       ⦃ w' => w'.items.val = [b,c,d,0#u64] ⦄ := by
   unfold math.u256_math.U256Muldiv.shift_word_right_loop
@@ -856,7 +856,7 @@ theorem shift_word_right_loop_spec (a b c d : U64) (self result : U256)
     (post := fun w' : U256 => w'.items.val = [b,c,d,0#u64])
     (body := fun s : core.ops.range.Range Usize × U256 =>
       math.u256_math.U256Muldiv.shift_word_right_loop.body self s.1 s.2)
-    (x := ({ start := 0#usize, «end» := 3#usize }, result))
+    (x := (⟨0#usize, 3#usize⟩, result))
   · intro s hinv
     obtain ⟨k, hk3, hs, he, hres⟩ := hinv
     interval_cases k <;>
@@ -991,7 +991,7 @@ lemma combine32_val (x y : U64) :
 @[step]
 theorem shift_right_loop1_spec (b c d : U64) (w : U256)
     (hw : w.items.val = [b,c,d,0#u64]) :
-    math.u256_math.U256Muldiv.shift_right_loop1 { start := 0#usize, «end» := 3#usize }
+    math.u256_math.U256Muldiv.shift_right_loop1 ⟨0#usize, 3#usize⟩
       32#u32 w
       ⦃ w' => w'.items.val =
         [combine32 b c, combine32 c d, combine32 d 0#u64, 0#u64] ⦄ := by
@@ -1006,7 +1006,7 @@ theorem shift_right_loop1_spec (b c d : U64) (w : U256)
       [combine32 b c, combine32 c d, combine32 d 0#u64, 0#u64])
     (body := fun s : core.ops.range.Range Usize × U256 =>
       math.u256_math.U256Muldiv.shift_right_loop1.body 32#u32 s.1 s.2)
-    (x := ({ start := 0#usize, «end» := 3#usize }, w))
+    (x := (⟨0#usize, 3#usize⟩, w))
   · intro s hinv
     obtain ⟨k, hk3, hs, he, hres⟩ := hinv
     interval_cases k <;>
@@ -1073,7 +1073,7 @@ theorem shift_right_96_spec (a b c d : U64) (w : U256) (hw : w.items.val = [a,b,
     fun result hr => shift_right_loop0_spec a b c d result hr
   have hloop1 : ∀ result : U256, result.items.val = [b,c,d,0#u64] →
       math.u256_math.U256Muldiv.shift_right_loop1
-        { start := 0#usize, «end» := 3#usize } 32#u32 result
+        ⟨0#usize, 3#usize⟩ 32#u32 result
         ⦃ w' => w'.items.val =
           [combine32 b c, combine32 c d, combine32 d 0#u64, 0#u64] ⦄ :=
     fun result hr => shift_right_loop1_spec b c d result hr
@@ -1095,7 +1095,7 @@ theorem rev_range_next_spec
       (core.ops.range.Range.Insts.DoubleEndedIterator core.iter.range.StepUsize) s
       ⦃ p => if s.iter.start.val < s.iter.end.val then
           ∃ e : Usize, p.1 = some e ∧ e.val = s.iter.end.val - 1 ∧
-            p.2.iter = { start := s.iter.start, «end» := e }
+            p.2.iter = ⟨s.iter.start, e⟩
         else p.1 = none ∧ p.2.iter = s.iter ⦄ := by
   cases s with
   | mk r =>
