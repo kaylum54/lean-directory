@@ -102,6 +102,34 @@
       "weRebuilt": false
     },
     {
+      "id": "3guTJTuSfGZAVHvUKMwNm2N6PGL9niqmgiQndtDeTvHo",
+      "name": "Liquidity burn program",
+      "owner": "0xAttrition/void-contract",
+      "what": "Anchor program that owns one Meteora DAMM v2 position. On a timer it removes 1% of the position's liquidity, burns the token side and splits the SOL side 90/10 between two fixed wallets. The timer steps from 6 to 24 hours as more is burned.",
+      "elfBytes": 256400,
+      "sha256": "83c2afa10b46c6a57f4159daaf70034d988c3b81939e3a87a0f06455ad74360c",
+      "hashSource": {
+        "label": "void-contract proofs README",
+        "href": "https://github.com/0xAttrition/void-contract/blob/316fd67036d34254fb2286e7d8a70500151fa292/proofs/README.md"
+      },
+      "checked": [
+        {
+          "text": "Five functions copied from the verified source (commit faf8ea6) were proved in Lean by the author with lean-solana prove against the author's specs: the burn interval schedule, the burned share in bps, when a burn is due, the 1% liquidity step and the 90/10 split, each also never panicking. The author's run reports 5 of 5 proven, kernel replay passed, standard axioms only; Lean Directory's CI did not rerun it. The copies are checked by reading, not proved to be the deployed code.",
+          "href": "https://github.com/0xAttrition/void-contract/blob/316fd67036d34254fb2286e7d8a70500151fa292/proofs/README.md",
+          "level": "proved about a model"
+        }
+      ],
+      "notChecked": "No proof that the deployed bytes match the proved functions. Anchor account checks, the CPIs to Meteora DAMM v2 and the token program, and Borsh decoding are outside the theorems. Its README says so.",
+      "snapshot": {
+        "slot": 479621939,
+        "upgradeAuthority": null,
+        "lastDeploySlot": 457273810,
+        "match": true,
+        "readAt": "10 Dec 2026"
+      },
+      "weRebuilt": false
+    },
+    {
       "id": "HTX3nPxx2KY4g7JYZZGEhA69NA1Mond6F3U3h5YAh4QT",
       "name": "Theorem AMM",
       "sha256": "04bf1d6b3b106e9975595635bc445d3e5f4d45bc0c941ca751b160bd3fbee035",
@@ -114,13 +142,14 @@
       },
       "checked": [
         {
-          "text": "The source proofs cover the nondecreasing reserve product for swaps, LP payouts, share value and protocol fee arithmetic on successful steps.",
-          "href": "https://github.com/TheoremDex-Labs/theorem-amm/blob/a812a21638a847e9f0ede6f33dfd8f311f3481bf/LeanAmm/Verify.lean",
+          "text": "The Lean model proves that swaps preserve or increase the reserve product, deposits and withdrawals preserve LP share value, payouts stay within reserves, and the protocol fee is at most 0.05% of the input.",
+          "href": "https://github.com/TheoremDex-Labs/theorem-amm/blob/a812a21638a847e9f0ede6f33dfd8f311f3481bf/LeanAmm/Math.lean",
           "level": "proved about a model"
         },
         {
-          "text": "",
-          "href": "https://github.com/TheoremDex-Labs/theorem-amm/blob/a812a21638a847e9f0ede6f33dfd8f311f3481bf/LeanAmm/Math.lean"
+          "text": "In lean-svm semantics, successful swap, deposit, withdrawal and protocol fee calculations agree with the model. These proofs depend on lean-svm lemmas proved with native bv_decide, which relies on compiled code beyond the Lean kernel. The authors provide the build recipe. Lean Directory has not rebuilt the program.",
+          "href": "https://github.com/TheoremDex-Labs/theorem-amm/blob/a812a21638a847e9f0ede6f33dfd8f311f3481bf/LeanAmm/Verify.lean",
+          "level": "proved about a model"
         }
       ],
       "notChecked": "Account authorization, token transfers, CPI execution and equivalence of the deployed bytes to the Lean semantics are outside the proofs. The program is upgradeable.",
