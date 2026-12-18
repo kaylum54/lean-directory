@@ -411,7 +411,7 @@ private theorem noZero_parse2 (input : Ptr) : NoZero (Input.parse2 input) := by
   unfold Input.parse2 at h
   rcases bind_err_cases h with hbad | ⟨n, s1, hnum, h⟩
   · exact noZero_rawLoadU64 input s c s' hbad
-  · have hs1 : s1 = s := PureM.eq_state (PureM.state input) hnum
+  · have hs1 : s1 = s := PureM.eq_state (PureM.numAccounts input) hnum
     rw [hs1] at h
     rcases bind_err_cases h with hbad | ⟨u, s2, hreq, h⟩
     · exact noZero_require (n >= 2) Err.notEnoughAccountKeys (by decide) s c s' hbad
