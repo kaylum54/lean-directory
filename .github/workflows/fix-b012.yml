@@ -13,12 +13,7 @@ jobs:
         with:
           ref: bounty-b-012
       - run: |
-          python3 - <<'PY'
-          p = 'bounties/b-012/Proof.lean'
-          s = open(p).read()
-          s = s.replace('PureM.state input', 'PureM.numAccounts input')
-          open(p, 'w').write(s)
-          PY
+          sed -i 's/PureM\.state input/PureM.numAccounts input/g' bounties/b-012/Proof.lean
           rm .github/workflows/fix-b012.yml
           git config user.name "marox-cyber"
           git config user.email "marox-cyber@users.noreply.github.com"
