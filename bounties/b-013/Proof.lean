@@ -506,7 +506,7 @@ theorem entrypoint_writes_only_quota_data_aux (input : Ptr) (state result : SvmS
 
 end Foundra.SpendQuota
 
-open LeanSVM LeanSVM.Verify Foundra.SpendQuota in
+open LeanSVM LeanSVM.Verify in
 theorem Foundra.SpendQuota.entrypoint_writes_only_quota_data (input : Ptr) (state result : SvmState)
     (fits : (AccountView.dataPtr (Input.firstAccount input)).toNat + 72 ≤ 2 ^ 64)
     (accepted : SolanaM.runEntry (entrypoint input) state = (0, result))
