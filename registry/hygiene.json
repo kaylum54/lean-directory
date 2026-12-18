@@ -1,9 +1,9 @@
 {
   "clawd-lean-solana-client": {
-    "commit": "4c7dda094d4a808161ee871fc455442a492436b7",
-    "leanFiles": 151,
-    "coreLines": 16268,
-    "proofLines": 6494,
+    "commit": "f11302363071717f720c2be8205988d62705264b",
+    "leanFiles": 153,
+    "coreLines": 16365,
+    "proofLines": 6498,
     "counts": {
       "sorry": 0,
       "admit": 0,
@@ -107,20 +107,16 @@
         "heading": "7. Honest gaps",
         "file": "SLIM-PROVE-SPEED-REPORT.md",
         "line": 329,
-        "url": "https://github.com/Solizardking/lean-solana-client/blob/4c7dda094d4a808161ee871fc455442a492436b7/SLIM-PROVE-SPEED-REPORT.md#L329"
+        "url": "https://github.com/Solizardking/lean-solana-client/blob/f11302363071717f720c2be8205988d62705264b/SLIM-PROVE-SPEED-REPORT.md#L329"
       },
       {
         "heading": "Model boundary (assumptions, not proved facts)",
         "file": "aristotle/metaplex_spec.md",
         "line": 28,
-        "url": "https://github.com/Solizardking/lean-solana-client/blob/4c7dda094d4a808161ee871fc455442a492436b7/aristotle/metaplex_spec.md#L28"
+        "url": "https://github.com/Solizardking/lean-solana-client/blob/f11302363071717f720c2be8205988d62705264b/aristotle/metaplex_spec.md#L28"
       }
     ],
-    "statedCore": null,
-    "build": {
-      "ciBuildStepSeconds": 29,
-      "run": "https://github.com/kaylum54/lean-directory/actions/runs/48447712266"
-    }
+    "statedCore": null
   },
   "foundra-aura": {
     "commit": "e5a1e9665283158bc5757f0d08a34614c7763f7af4397273dca11517ca5b735c",
@@ -201,10 +197,10 @@
     }
   },
   "foundra-receipt-anchor": {
-    "commit": "4628222d7f3437674c3de146892f25decf0d521b",
+    "commit": "52e7287808c29b991e78164862a55f814262e755",
     "leanFiles": 1,
-    "coreLines": 34,
-    "proofLines": 251,
+    "coreLines": 44,
+    "proofLines": 294,
     "counts": {
       "sorry": 0,
       "admit": 0,
@@ -222,14 +218,14 @@
     "notProven": [],
     "statedCore": null,
     "build": {
-      "ciBuildStepSeconds": 128,
-      "run": "https://github.com/kaylum54/lean-directory/actions/runs/47763438862"
+      "ciBuildStepSeconds": 133,
+      "run": "https://github.com/kaylum54/lean-directory/actions/runs/49093706244"
     }
   },
   "geppetto": {
-    "commit": "41d90fec54d28ec3459ac7b71daa7643e7d48082",
+    "commit": "12a151b041ab37df85672cb499c9ceb34a2c9f31",
     "leanFiles": 36,
-    "coreLines": 2843,
+    "coreLines": 2906,
     "proofLines": 2107,
     "counts": {
       "sorry": 0,
@@ -246,11 +242,7 @@
     "maxRecDepth": [],
     "hits": [],
     "notProven": [],
-    "statedCore": null,
-    "build": {
-      "ciBuildStepSeconds": 230,
-      "run": "https://github.com/kaylum54/lean-directory/actions/runs/47637697451"
-    }
+    "statedCore": null
   },
   "hedgehog-lean": {
     "commit": "9d0989480c7612c4184bbba1245c9373a3b37548",
@@ -285,11 +277,170 @@
       "run": "https://github.com/kaylum54/lean-directory/actions/runs/47631465280"
     }
   },
+  "lean-guard": {
+    "commit": "6d4f54c65115553ce9601732e913017802f7e418",
+    "leanFiles": 13,
+    "coreLines": 962,
+    "proofLines": 435,
+    "counts": {
+      "sorry": 0,
+      "admit": 0,
+      "native_decide": 0,
+      "bv_decide": 0,
+      "decide +kernel": 40,
+      "ofReduceBool": 0,
+      "trustCompiler": 0,
+      "set_option maxHeartbeats": 0,
+      "set_option maxRecDepth": 0
+    },
+    "maxHeartbeats": [],
+    "maxRecDepth": [],
+    "hits": [
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 53
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 57
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 61
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 64
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 68
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 72
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 76
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 83
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 87
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 91
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/EscrowControls.lean",
+        "line": 95
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 44
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 47
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 52
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 57
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 62
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 65
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 68
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 72
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 77
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 80
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 83
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 86
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 93
+      },
+      {
+        "token": "decide +kernel",
+        "file": "LeanGuard/IntentControls.lean",
+        "line": 97
+      }
+    ],
+    "notProven": [
+      {
+        "heading": "Not proven",
+        "file": "PROOFS.md",
+        "line": 51,
+        "url": "https://github.com/kaylum54/lean-guard/blob/6d4f54c65115553ce9601732e913017802f7e418/PROOFS.md#L51"
+      }
+    ],
+    "statedCore": null,
+    "build": {
+      "ciBuildStepSeconds": 32,
+      "run": "https://github.com/kaylum54/lean-directory/actions/runs/49988898225"
+    }
+  },
   "lean-multisig": {
-    "commit": "f3c2c341ea7fbb0d828462ddba584b7a213ebbba",
-    "leanFiles": 33,
-    "coreLines": 6237,
-    "proofLines": 2894,
+    "commit": "cab3b6b51d72ea991d94398f19fc6fd1665a7b78",
+    "leanFiles": 32,
+    "coreLines": 5732,
+    "proofLines": 3137,
     "counts": {
       "sorry": 0,
       "admit": 0,
@@ -327,6 +478,11 @@
       {
         "token": "bv_decide",
         "file": "LeanMultisig/Program/Verify.lean",
+        "line": 1197
+      },
+      {
+        "token": "bv_decide",
+        "file": "LeanMultisig/Program/Verify.lean",
         "line": 1198
       },
       {
@@ -337,17 +493,12 @@
       {
         "token": "bv_decide",
         "file": "LeanMultisig/Program/Verify.lean",
-        "line": 1200
+        "line": 1425
       },
       {
         "token": "bv_decide",
         "file": "LeanMultisig/Program/Verify.lean",
-        "line": 1426
-      },
-      {
-        "token": "bv_decide",
-        "file": "LeanMultisig/Program/Verify.lean",
-        "line": 1973
+        "line": 1972
       },
       {
         "token": "native_decide",
@@ -411,10 +562,190 @@
       }
     ],
     "notProven": [],
+    "statedCore": null
+  },
+  "lean-shielded-pool": {
+    "commit": "e5773aa6c3dff3dd58a8884080b4fb8fecef443c",
+    "leanFiles": 30,
+    "coreLines": 1696,
+    "proofLines": 2119,
+    "counts": {
+      "sorry": 0,
+      "admit": 0,
+      "native_decide": 0,
+      "bv_decide": 0,
+      "decide +kernel": 259,
+      "ofReduceBool": 0,
+      "trustCompiler": 0,
+      "set_option maxHeartbeats": 6,
+      "set_option maxRecDepth": 2
+    },
+    "maxHeartbeats": [
+      0,
+      2000000,
+      4000000
+    ],
+    "maxRecDepth": [
+      100000,
+      200000
+    ],
+    "hits": [
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramExamples.lean",
+        "line": 30
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramExamples.lean",
+        "line": 33
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramExamples.lean",
+        "line": 33
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramExamples.lean",
+        "line": 33
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramExamples.lean",
+        "line": 33
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramExamples.lean",
+        "line": 65
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramExamples.lean",
+        "line": 69
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramExamples.lean",
+        "line": 69
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramExamples.lean",
+        "line": 69
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramExamples.lean",
+        "line": 69
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramHistory.lean",
+        "line": 134
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramHistory.lean",
+        "line": 136
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/ProgramHistory.lean",
+        "line": 139
+      },
+      {
+        "token": "set_option maxHeartbeats 4000000",
+        "file": "Pool/ProgramLemmas.lean",
+        "line": 166
+      },
+      {
+        "token": "set_option maxHeartbeats 2000000",
+        "file": "Pool/ProgramRefines.lean",
+        "line": 14
+      },
+      {
+        "token": "set_option maxHeartbeats 2000000",
+        "file": "Pool/ProgramRefines.lean",
+        "line": 152
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/RefinementTheorems.lean",
+        "line": 69
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/RefinementTheorems.lean",
+        "line": 69
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/RefinementTheorems.lean",
+        "line": 69
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/RefinementTheorems.lean",
+        "line": 69
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/RefinementTheorems.lean",
+        "line": 70
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/RefinementTheorems.lean",
+        "line": 71
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/RefinementTheorems.lean",
+        "line": 98
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/RefinementTheorems.lean",
+        "line": 98
+      },
+      {
+        "token": "decide +kernel",
+        "file": "Pool/RefinementTheorems.lean",
+        "line": 98
+      }
+    ],
+    "notProven": [
+      {
+        "heading": "8.5 NOT PROVEN reporting (owner)",
+        "file": "docs/RESEARCH.md",
+        "line": 386,
+        "url": "https://github.com/wali-hu/lean-shielded-pool/blob/e5773aa6c3dff3dd58a8884080b4fb8fecef443c/docs/RESEARCH.md#L386"
+      },
+      {
+        "heading": "4.4 The verifier instance and the circuit (tested, not proven)",
+        "file": "docs/SPEC.md",
+        "line": 241,
+        "url": "https://github.com/wali-hu/lean-shielded-pool/blob/e5773aa6c3dff3dd58a8884080b4fb8fecef443c/docs/SPEC.md#L241"
+      },
+      {
+        "heading": "4.7 Circuit rules (Phase 4c step 2, circuit/, arkworks 0.5; tested, not proven)",
+        "file": "docs/SPEC.md",
+        "line": 280,
+        "url": "https://github.com/wali-hu/lean-shielded-pool/blob/e5773aa6c3dff3dd58a8884080b4fb8fecef443c/docs/SPEC.md#L280"
+      },
+      {
+        "heading": "2026-12-09: pool (pre-fix build), NOT PROVEN (memory)",
+        "file": "docs/UPSTREAM-ISSUES.md",
+        "line": 12,
+        "url": "https://github.com/wali-hu/lean-shielded-pool/blob/e5773aa6c3dff3dd58a8884080b4fb8fecef443c/docs/UPSTREAM-ISSUES.md#L12"
+      }
+    ],
     "statedCore": null,
     "build": {
-      "ciBuildStepSeconds": 221,
-      "run": "https://github.com/kaylum54/lean-directory/actions/runs/47807249316"
+      "ciBuildStepSeconds": 151,
+      "run": "https://github.com/kaylum54/lean-directory/actions/runs/49093701076"
     }
   },
   "noventia-protected-transfer": {
@@ -503,7 +834,7 @@
     "statedCore": null
   },
   "quantum-passport": {
-    "commit": "4835e05aabaa9e28988d96905c7fe9f70ed6c082",
+    "commit": "035aa0abcb00e7941bf81cdd38761a5daac33a66",
     "leanFiles": 6,
     "coreLines": 88,
     "proofLines": 351,
@@ -523,23 +854,13 @@
     "hits": [],
     "notProven": [
       {
-        "heading": "Limitations",
-        "file": "docs/security.md",
-        "line": 40,
-        "url": "https://github.com/QuantumPassport/quantum-passport/blob/4835e05aabaa9e28988d96905c7fe9f70ed6c082/docs/security.md#L40"
-      },
-      {
         "heading": "What is not proved",
-        "file": "lean/README.md",
+        "file": "README.md",
         "line": 54,
-        "url": "https://github.com/QuantumPassport/quantum-passport/blob/4835e05aabaa9e28988d96905c7fe9f70ed6c082/lean/README.md#L54"
+        "url": null
       }
     ],
-    "statedCore": null,
-    "build": {
-      "ciBuildStepSeconds": 14,
-      "run": "https://github.com/kaylum54/lean-directory/actions/runs/48247316220"
-    }
+    "statedCore": null
   },
   "solana-theorem": {
     "commit": "274ee4dab68e83d9b10b7dd87a62cb72f2ee5977",
@@ -720,10 +1041,10 @@
     }
   },
   "thewatchers-pq-vault": {
-    "commit": "5ef1c16b94792180525cb0f5747b94c2cb10b882",
-    "leanFiles": 21,
-    "coreLines": 1303,
-    "proofLines": 202,
+    "commit": "e7b3580ff15c0a9455ac76f52e0f7c9e436b3045",
+    "leanFiles": 19,
+    "coreLines": 1239,
+    "proofLines": 140,
     "counts": {
       "sorry": 0,
       "admit": 0,
@@ -742,16 +1063,12 @@
     "hits": [
       {
         "token": "set_option maxRecDepth 8192",
-        "file": "lean/Postbasis/Crypto/BufferShake.lean",
+        "file": "Postbasis/Crypto/BufferShake.lean",
         "line": 3
       }
     ],
     "notProven": [],
-    "statedCore": null,
-    "build": {
-      "ciBuildStepSeconds": 217,
-      "run": "https://github.com/kaylum54/lean-directory/actions/runs/47647574975"
-    }
+    "statedCore": null
   },
   "token-swap-lean": {
     "commit": "7249bfd344e532e4c4bca34b172120218733837c",
@@ -948,6 +1265,158 @@
     "build": {
       "ciBuildStepSeconds": 237,
       "run": "https://github.com/kaylum54/lean-directory/actions/runs/48178331391"
+    }
+  },
+  "zaplabs-formal": {
+    "commit": "f85bde9c6d957c9f48fc6d811030455fe409bdfc",
+    "leanFiles": 52,
+    "coreLines": 2421,
+    "proofLines": 13819,
+    "counts": {
+      "sorry": 0,
+      "admit": 0,
+      "native_decide": 0,
+      "bv_decide": 0,
+      "decide +kernel": 1424,
+      "ofReduceBool": 0,
+      "trustCompiler": 0,
+      "set_option maxHeartbeats": 0,
+      "set_option maxRecDepth": 0
+    },
+    "maxHeartbeats": [],
+    "maxRecDepth": [],
+    "hits": [
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/EndToEnd.lean",
+        "line": 134
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Run.lean",
+        "line": 299
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Run.lean",
+        "line": 308
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Run.lean",
+        "line": 317
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Step.lean",
+        "line": 138
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Step.lean",
+        "line": 147
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Store.lean",
+        "line": 345
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Store.lean",
+        "line": 354
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Store.lean",
+        "line": 370
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/U128.lean",
+        "line": 138
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 17
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 19
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 21
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 23
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 25
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 27
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 29
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 31
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 33
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 35
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 37
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 39
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 41
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 43
+      },
+      {
+        "token": "decide +kernel",
+        "file": "bytecode-proofs/BytecodeProofs/Zappol01/Code.lean",
+        "line": 45
+      }
+    ],
+    "notProven": [],
+    "statedCore": null,
+    "build": {
+      "ciBuildStepSeconds": 24,
+      "run": "https://github.com/kaylum54/lean-directory/actions/runs/49201765358"
     }
   }
 }
