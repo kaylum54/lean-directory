@@ -305,7 +305,7 @@ theorem Foundra.SpendQuota.entrypoint_reserve_signed_by_stored_authority (input 
   obtain ⟨first, -, h⟩ := Good.peel (Good.loadU64 _ _) h
   obtain ⟨secondArg, -, h⟩ := Good.peel (Good.loadU64 _ _) h
   refine ⟨signer, ?_⟩
-  -- Dispatch: initialize cannot succeed on a version-1 quota, and any
+  -- Dispatch: op 1 cannot succeed on a version-1 quota, and any
   -- other operation fails; so this was a successful reserve.
   by_cases hop1 : (operation == 1) = true
   · exfalso
