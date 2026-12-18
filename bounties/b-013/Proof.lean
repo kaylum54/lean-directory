@@ -477,7 +477,7 @@ private theorem entrypoint_safe (input : Ptr)
                               · intro _
                                 exact safe_fail _ Err.invalidInstructionData (by decide)
 
-theorem entrypoint_writes_only_quota_data (input : Ptr) (state result : SvmState)
+theorem entrypoint_writes_only_quota_data_aux (input : Ptr) (state result : SvmState)
     (fits : (AccountView.dataPtr (Input.firstAccount input)).toNat + 72 ≤ 2 ^ 64)
     (accepted : SolanaM.runEntry (entrypoint input) state = (0, result))
     (addr : UInt64)
@@ -505,3 +505,13 @@ theorem entrypoint_writes_only_quota_data (input : Ptr) (state result : SvmState
     exact (hs.2 state c s' h hc).elim
 
 end Foundra.SpendQuota
+
+open LeanSVM LeanSVM.Verify Foundra.SpendQuota in
+theorem Foundra.SpendQuota.entrypoint_writes_only_quota_data (input : Ptr) (state result : SvmState)
+    (fits : (AccountView.dataPtr (Input.firstAccount input)).toNat + 72 ≤ 2 ^ 64)
+    (accepted : SolanaM.runEntry (entrypoint input) state = (0, result))
+    (addr : UInt64)
+    (outside : addr.toNat < (AccountView.dataPtr (Input.firstAccount input)).toNat ∨
+      (AccountView.dataPtr (Input.firstAccount input)).toNat + 72 ≤ addr.toNat) :
+    result.readU8 addr = state.readU8 addr :=
+  Foundra.SpendQuota.entrypoint_writes_only_quota_data_aux input state result fits accepted addr outside
