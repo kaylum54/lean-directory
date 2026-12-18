@@ -1,8 +1,8 @@
 import Poc.Amm
 
-namespace Poc.Amm
+open Poc.Amm
 
-theorem addLiq_removeLiq_le_deposit (p : Pool) (a0 a1 : Nat)
+theorem Poc.Amm.addLiq_removeLiq_le_deposit (p : Pool) (a0 a1 : Nat)
     (hempty : p.shares = 0 → p.r0 = 0 ∧ p.r1 = 0) :
     (removeLiq (addLiq p a0 a1).1 (addLiq p a0 a1).2).2.1 ≤ a0 ∧
     (removeLiq (addLiq p a0 a1).1 (addLiq p a0 a1).2).2.2 ≤ a1 := by
@@ -72,5 +72,3 @@ theorem addLiq_removeLiq_le_deposit (p : Pool) (a0 a1 : Nat)
     unfold addLiq
     rw [if_neg hs]
     exact hgoal
-
-end Poc.Amm
