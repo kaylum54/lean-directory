@@ -35,9 +35,14 @@ theorem Poc.Amm.addLiq_removeLiq_le_deposit (p : Pool) (a0 a1 : Nat)
     unfold addLiq
     rw [if_pos hs]
     exact hgoal
-  · set m := min (a0 * p.shares / p.r0) (a1 * p.shares / p.r1) with hm
-    have hm0 : m ≤ a0 * p.shares / p.r0 := Nat.min_le_left _ _
-    have hm1 : m ≤ a1 * p.shares / p.r1 := Nat.min_le_right _ _
+  · obtain ⟨m, hm⟩ : ∃ m, m = min (a0 * p.shares / p.r0) (a1 * p.shares / p.r1) :=
+      ⟨_, rfl⟩
+    have hm0 : m ≤ a0 * p.shares / p.r0 := by
+      rw [hm]
+      exact Nat.min_le_left _ _
+    have hm1 : m ≤ a1 * p.shares / p.r1 := by
+      rw [hm]
+      exact Nat.min_le_right _ _
     have h0 : m * p.r0 ≤ a0 * p.shares :=
       Nat.le_trans (Nat.mul_le_mul_right p.r0 hm0) (Nat.div_mul_le_self _ _)
     have h1 : m * p.r1 ≤ a1 * p.shares :=
@@ -70,5 +75,5 @@ theorem Poc.Amm.addLiq_removeLiq_le_deposit (p : Pool) (a0 a1 : Nat)
         rw [hmin]
         exact key1
     unfold addLiq
-    rw [if_neg hs]
+    rw [if_neg hs, ← hm]
     exact hgoal
