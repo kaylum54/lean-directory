@@ -1,6 +1,6 @@
 import Poc.Amm
 
-open Poc.Amm
+open Poc.Amm in
 
 theorem Poc.Amm.addLiq_removeLiq_le_deposit (p : Pool) (a0 a1 : Nat)
     (hempty : p.shares = 0 → p.r0 = 0 ∧ p.r1 = 0) :
