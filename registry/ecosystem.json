@@ -1534,5 +1534,47 @@
       "status": "indexed-external",
       "note": "Pinned to 6d4f54c. Built and maintained by Lean Directory. The theorems cover the Lean checker over a documented transaction subset (README, What v0 accepts); the TypeScript wiring that calls it is tested, not proved."
     }
+  },
+  {
+    "slug": "zaplabs-formal",
+    "packageName": "legend-2134/zaplabs-security",
+    "version": "f85bde9c6d957c9f48fc6d811030455fe409bdfc",
+    "tier": "ecosystem",
+    "category": "vault",
+    "summary": "Lean 4 model proofs for ZapLabs, a non-custodial Meteora DLMM vault on Solana: the SOL settlement fee split, caller rules, crank and swap-ingress arithmetic. Proofs are about models of the Rust source, not the compiled bytecode.",
+    "license": "MIT",
+    "repository": {
+      "url": "https://github.com/legend-2134/zaplabs-security",
+      "owner": "legend-2134",
+      "repo": "zaplabs-security",
+      "defaultBranch": "main"
+    },
+    "github": {
+      "stars": 0,
+      "language": "Lean",
+      "pushedAt": "2026-12-12T19:55:35Z",
+      "indexedAt": "2026-12-14T01:30:42.231Z"
+    },
+    "lean": {
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "rootModule": "ZapLabs",
+      "requiresMathlib": false
+    },
+    "solana": {
+      "programs": [
+        "Meteora DLMM",
+        "System",
+        "SPL-Token"
+      ],
+      "useCase": "Check or reuse integer-exact Lean models of a live vault: how settled SOL splits between owner and treasury, who may call settlement, and the swap-ingress price floor. Pure arithmetic is differentially tested against the Rust."
+    },
+    "install": {
+      "cli": "git clone https://github.com/legend-2134/zaplabs-security.git && cd zaplabs-security && git checkout f85bde9c6d957c9f48fc6d811030455fe409bdfc && cd formal && lake build",
+      "lakeRequire": "[[require]]\nname = \"zaplabs-formal\"\ngit = \"https://github.com/legend-2134/zaplabs-security\"\nsubDir = \"formal\"\nrev = \"f85bde9c6d957c9f48fc6d811030455fe409bdfc\""
+    },
+    "verification": {
+      "status": "indexed-external",
+      "note": "Pinned to a source commit. The Lean package is in formal/ (MIT). Its theorems are about hand-written models of the Rust source; account ownership, PDA derivation and CPIs are assumed, not proved. This listing makes no claim about any deployed program. A separate package in the same repository, formal/bytecode-proofs, is AGPL-3.0 and is not part of this listing. No third-party audit."
+    }
   }
 ]
