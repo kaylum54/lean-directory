@@ -1534,5 +1534,47 @@
       "status": "indexed-external",
       "note": "Pinned to 6d4f54c. Built and maintained by Lean Directory. The theorems cover the Lean checker over a documented transaction subset (README, What v0 accepts); the TypeScript wiring that calls it is tested, not proved."
     }
+  },
+  {
+    "slug": "ratum",
+    "packageName": "JoeStrangeQ/ratum",
+    "version": "1172db6755a7fa5a8437f69678e5ef9e1058e1f6",
+    "tier": "ecosystem",
+    "category": "vault",
+    "summary": "Minimal SPL Token vault in Lean 4 (lean-svm): seven theorems in Ratum/Proofs.lean prove dispatch, Init/Withdraw auth and timelock checks, u64::MAX honeypot lock, 81-byte layout readback, SPL Transfer wire, and PDA seed injectivity.",
+    "license": "Apache-2.0",
+    "repository": {
+      "url": "https://github.com/JoeStrangeQ/ratum",
+      "owner": "JoeStrangeQ",
+      "repo": "ratum",
+      "defaultBranch": "main"
+    },
+    "github": {
+      "stars": 0,
+      "language": "Lean",
+      "pushedAt": "2026-12-14T19:20:00Z",
+      "indexedAt": "2026-12-14T00:00:00Z"
+    },
+    "lean": {
+      "toolchain": "leanprover/lean4:v4.36.0",
+      "rootModule": "Ratum",
+      "requiresMathlib": false
+    },
+    "solana": {
+      "programs": [
+        "SPL-Token",
+        "System",
+        "sBPF"
+      ],
+      "useCase": "Minimal single-authority and slot-timelocked SPL Token vault compiled from Lean 4 to sBPF v3 (9,880 B, 1,143 instruction slots, 6 syscalls) with handler-level proofs of authorization, timelock monotonicity, layout readback, SPL Transfer wire encoding, and PDA seed injectivity."
+    },
+    "install": {
+      "cli": "git clone https://github.com/JoeStrangeQ/ratum.git && cd ratum && git checkout 1172db6755a7fa5a8437f69678e5ef9e1058e1f6 && lake build",
+      "lakeRequire": "[[require]]\nname = \"ratum\"\ngit = \"https://github.com/JoeStrangeQ/ratum\"\nrev = \"1172db6755a7fa5a8437f69678e5ef9e1058e1f6\""
+    },
+    "verification": {
+      "status": "indexed-external",
+      "note": "Pinned to 1172db6; requires upstream aeyakovenko/lean-svm @ 2d2d362. Ratum/Proofs.lean exports 7 public theorems (entrypoint_only_init_or_withdraw, withdraw_end_to_end, honeypot_unwithdrawable, init_end_to_end, vault_write_exact_readback, token_transfer_wire_exact, pda_seeds_injective). Author runs report LeanSVM.Verify.Hygiene passing with 0 sorry and lean-svm --certify (3/3 CERTIFIED) emitting 9,880 B build/ratum.so (SHA-256 52063ab9e9f1ffcdba172453d20193ca8aa9329f1ac941c3a1529a2f75f08b81). Immutable mainnet-beta program raTm2F2agsf3k66D9daJbbF65LcdYvopt166dasnWGe (ProgramData GLYS9sZ3GNdPVHx3XBfEWwGzW2ix1ogAXnxyhRseM6mz, slot 481340165, upgradeAuthority = null) matched this SHA-256 on 14 Dec. Proofs are proved in lean-svm's handler semantics; Agave runtime and SPL Token program are trusted. No third-party audit."
+    }
   }
 ]
