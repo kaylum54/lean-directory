@@ -127,6 +127,23 @@
       "deploySlot": 478689391,
       "deploySlotFrom": "read by lean-solana verify on 9 Dec 2026 when the bytes matched",
       "source": { "label": "solana-theorem README", "href": "https://github.com/0xAttrition/solana-theorem/blob/274ee4dab68e83d9b10b7dd87a62cb72f2ee5977/README.md#L37-L39" }
+    },
+    {
+      "id": "HTX3nPxx2KY4g7JYZZGEhA69NA1Mond6F3U3h5YAh4QT",
+      "name": "Theorem AMM",
+      "sha256": "04bf1d6b3b106e9975595635bc445d3e5f4d45bc0c941ca751b160bd3fbee035",
+      "cluster": "mainnet-beta",
+      "repo": "https://github.com/TheoremDex-Labs/theorem-amm",
+      "commit": "a812a21638a847e9f0ede6f33dfd8f311f3481bf",
+      "build": "lean-svm build (0b534f9, without --certify)",
+      "hashForm": "so-file",
+      "bytes": 24008,
+      "deploySlot": 480695439,
+      "deploySlotFrom": "Mainnet ProgramData header reported by Lean Directory on 13 Dec 2026",
+      "source": {
+        "label": "Theorem AMM mainnet build",
+        "href": "https://github.com/TheoremDex-Labs/theorem-amm/blob/a812a21638a847e9f0ede6f33dfd8f311f3481bf/README.md#mainnet-build"
+      }
     }
   ]
 }

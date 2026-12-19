@@ -128,6 +128,39 @@
         "readAt": "10 Dec 2026"
       },
       "weRebuilt": false
+    },
+    {
+      "id": "HTX3nPxx2KY4g7JYZZGEhA69NA1Mond6F3U3h5YAh4QT",
+      "name": "Theorem AMM",
+      "sha256": "04bf1d6b3b106e9975595635bc445d3e5f4d45bc0c941ca751b160bd3fbee035",
+      "owner": "TheoremDex-Labs/theorem-amm",
+      "what": "A constant-product AMM written in Lean 4 and compiled to sBPF v3 with lean-svm.",
+      "elfBytes": 24008,
+      "hashSource": {
+        "label": "Theorem AMM mainnet build",
+        "href": "https://github.com/TheoremDex-Labs/theorem-amm/blob/a812a21638a847e9f0ede6f33dfd8f311f3481bf/README.md#mainnet-build"
+      },
+      "checked": [
+        {
+          "text": "The Lean model proves that swaps preserve or increase the reserve product, deposits and withdrawals preserve LP share value, payouts stay within reserves, and the protocol fee is at most 0.05% of the input.",
+          "href": "https://github.com/TheoremDex-Labs/theorem-amm/blob/a812a21638a847e9f0ede6f33dfd8f311f3481bf/LeanAmm/Math.lean",
+          "level": "proved about a model"
+        },
+        {
+          "text": "In lean-svm semantics, successful swap, deposit, withdrawal and protocol fee calculations agree with the model. These proofs depend on lean-svm lemmas proved with native bv_decide, which relies on compiled code beyond the Lean kernel. The authors provide the build recipe. Lean Directory has not rebuilt the program.",
+          "href": "https://github.com/TheoremDex-Labs/theorem-amm/blob/a812a21638a847e9f0ede6f33dfd8f311f3481bf/LeanAmm/Verify.lean",
+          "level": "proved about a model"
+        }
+      ],
+      "notChecked": "Account authorization, token transfers, CPI execution and equivalence of the deployed bytes to the Lean semantics are outside the proofs. The program is upgradeable.",
+      "snapshot": {
+        "slot": 480996485,
+        "upgradeAuthority": "4KYMG8J2tvi3kKq6MEkGzRdALjX5gUWZRt4D9qdG6Caa",
+        "lastDeploySlot": 480695439,
+        "match": true,
+        "readAt": "13 Dec 2026"
+      },
+      "weRebuilt": false
     }
   ]
 }
