@@ -4,9 +4,9 @@
   "origin": "https://lean.directory",
   "tagline": "Every Lean tool for Solana, one API.",
   "altTagline": "The permissionless API for Lean on Solana.",
-  "generatedAt": "2026-12-24T13:05:57.233Z",
+  "generatedAt": "2026-12-26T12:37:38.913Z",
   "toolchain": "leanprover/lean4:v4.36.0",
-  "registrySha256": "94b53d3a3b3bbd00f159cacf4838bd927897d05804ee922b6c2d5b7a9428b176",
+  "registrySha256": "5ec52ba10a8706e7dc7dab001ae9b7cc61d01ee0b1bf940454cbfd38267472b7",
   "stats": {
     "totalTools": 49,
     "coreTools": 8,
@@ -129,11 +129,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-18T14:28:57.745Z",
+        "verifiedAt": "2026-12-26T12:35:58.386Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 35441,
-        "axiomAuditMs": 269,
+        "lakeBuildMs": 5734,
+        "axiomAuditMs": 764,
         "leanFileCount": 8,
         "theoremCount": 46,
         "checkedTheoremCount": 46,
@@ -358,11 +358,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-18T14:29:14.192Z",
+        "verifiedAt": "2026-12-26T12:36:18.541Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 2878,
-        "axiomAuditMs": 262,
+        "lakeBuildMs": 2811,
+        "axiomAuditMs": 700,
         "leanFileCount": 5,
         "theoremCount": 25,
         "checkedTheoremCount": 25,
@@ -537,11 +537,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-18T14:29:25.766Z",
+        "verifiedAt": "2026-12-26T12:36:33.854Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 4370,
-        "axiomAuditMs": 267,
+        "lakeBuildMs": 219,
+        "axiomAuditMs": 514,
         "leanFileCount": 6,
         "theoremCount": 50,
         "checkedTheoremCount": 50,
@@ -775,11 +775,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-18T14:29:34.153Z",
+        "verifiedAt": "2026-12-26T12:36:47.693Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 2376,
-        "axiomAuditMs": 263,
+        "lakeBuildMs": 179,
+        "axiomAuditMs": 523,
         "leanFileCount": 6,
         "theoremCount": 37,
         "checkedTheoremCount": 37,
@@ -974,11 +974,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-18T14:29:39.925Z",
+        "verifiedAt": "2026-12-26T12:36:58.417Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 1275,
-        "axiomAuditMs": 261,
+        "lakeBuildMs": 1915,
+        "axiomAuditMs": 518,
         "leanFileCount": 3,
         "theoremCount": 11,
         "checkedTheoremCount": 11,
@@ -1132,11 +1132,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-18T14:29:48.751Z",
+        "verifiedAt": "2026-12-26T12:37:14.445Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 2379,
-        "axiomAuditMs": 262,
+        "lakeBuildMs": 1908,
+        "axiomAuditMs": 521,
         "leanFileCount": 6,
         "theoremCount": 17,
         "checkedTheoremCount": 17,
@@ -1315,11 +1315,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-18T14:29:55.225Z",
+        "verifiedAt": "2026-12-26T12:37:25.050Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 1471,
-        "axiomAuditMs": 258,
+        "lakeBuildMs": 184,
+        "axiomAuditMs": 537,
         "leanFileCount": 4,
         "theoremCount": 24,
         "checkedTheoremCount": 24,
@@ -1497,11 +1497,11 @@
       ],
       "verification": {
         "status": "verified",
-        "verifiedAt": "2026-12-18T14:32:08.150Z",
+        "verifiedAt": "2026-12-26T12:37:38.898Z",
         "toolchain": "leanprover/lean4:v4.36.0",
         "lakeBuildExitCode": 0,
-        "lakeBuildMs": 2174,
-        "axiomAuditMs": 274,
+        "lakeBuildMs": 180,
+        "axiomAuditMs": 537,
         "leanFileCount": 6,
         "theoremCount": 31,
         "checkedTheoremCount": 31,
@@ -5846,7 +5846,7 @@
     {
       "slug": "sealed-arena",
       "packageName": "deliremzi80/sealed-arena",
-      "version": "ff756693139d04aac8f99e37543116f86fb44951",
+      "version": "f7c5e9e41dd5539767945fa9de4b369e6a0d5b9b",
       "tier": "ecosystem",
       "category": "defi",
       "summary": "Lean 4 model of settlement arithmetic for a commit-reveal duel game on Solana devnet: payout plus fee equals the pot, fee rates above 5% are rejected, and a settled duel cannot settle again. The Rust program itself is not verified.",
@@ -5860,7 +5860,7 @@
       "github": {
         "stars": 0,
         "language": "HTML",
-        "pushedAt": "2026-12-23T10:20:10Z",
+        "pushedAt": "2026-12-25T13:27:52Z",
         "indexedAt": "2026-12-24T12:38:00.607Z"
       },
       "lean": {
@@ -5875,12 +5875,12 @@
         "useCase": "Study a one-file payout and fee model for a two-player commit-reveal game, beside the Rust program it was written for."
       },
       "install": {
-        "cli": "git clone https://github.com/deliremzi80/sealed-arena.git && cd sealed-arena && git checkout ff756693139d04aac8f99e37543116f86fb44951 && lake build",
-        "lakeRequire": "[[require]]\nname = \"sealed_arena\"\ngit = \"https://github.com/deliremzi80/sealed-arena\"\nrev = \"ff756693139d04aac8f99e37543116f86fb44951\""
+        "cli": "git clone https://github.com/deliremzi80/sealed-arena.git && cd sealed-arena && git checkout f7c5e9e41dd5539767945fa9de4b369e6a0d5b9b && lake build",
+        "lakeRequire": "[[require]]\nname = \"sealed_arena\"\ngit = \"https://github.com/deliremzi80/sealed-arena\"\nrev = \"f7c5e9e41dd5539767945fa9de4b369e6a0d5b9b\""
       },
       "verification": {
         "status": "indexed-external",
-        "note": "Pinned to ff75669. One file with six theorems about a hand-written settlement model: payout plus fee equals twice the entry, a fee rate above 500 basis points is rejected, and a settled duel cannot settle again. The SHA-256 commitments, signer checks, choice of winner and MagicBlock delegation are not modelled, and the Rust is not proved to match the model. In the Rust program at this commit no instruction moves the entry amounts: settlement records a payout and a fee, and the account that created the duel, which is also player A, supplies the winning side. Lean Directory's check (run 51308280960) counted 19 theorems in 1 module, none on non-standard axioms. Devnet only; no third-party audit."
+        "note": "Pinned to f7c5e9e. One file with eight theorems (including rake_bounded and tie_splits_pot_fairly) about a hand-written settlement model: payout plus fee equals twice the entry, a fee rate above 500 basis points is rejected, and a settled duel cannot settle again. In the Rust program at this commit, CreateDuel requires an independent oracle authority distinct from player_a, CommitMove escrows entry_lamports into the duel PDA, and SettleDuel transfers lamports to the winner (or 50/50 split) and treasury. The Rust program is not proved to match the Lean model. Devnet only; no third-party audit."
       },
       "kernelCheck": {
         "repo": "deliremzi80/sealed-arena",
@@ -5923,7 +5923,10 @@
           "Quot.sound",
           "Classical.choice"
         ],
-        "run": "https://github.com/kaylum54/lean-directory/actions/runs/51308280960"
+        "run": "https://github.com/kaylum54/lean-directory/actions/runs/51308280960",
+        "reaudit": [
+          "checked ff756693139d04aac8f99e37543116f86fb44951, listing is at f7c5e9e41dd5539767945fa9de4b369e6a0d5b9b"
+        ]
       },
       "hygiene": {
         "rule": "Every .lean file at the scanned commit is read, build output excluded. A code line is a line that is not blank once comments are removed. It counts as proof when its file is under a Verify/, Proof/ or Proofs/ folder, when its file declares only theorems, lemmas and examples, or when it belongs to a theorem, lemma or example (from that keyword to the next declaration). Every other code line counts as core.",

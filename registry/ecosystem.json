@@ -1538,7 +1538,7 @@
   {
     "slug": "sealed-arena",
     "packageName": "deliremzi80/sealed-arena",
-    "version": "ff756693139d04aac8f99e37543116f86fb44951",
+    "version": "f7c5e9e41dd5539767945fa9de4b369e6a0d5b9b",
     "tier": "ecosystem",
     "category": "defi",
     "summary": "Lean 4 model of settlement arithmetic for a commit-reveal duel game on Solana devnet: payout plus fee equals the pot, fee rates above 5% are rejected, and a settled duel cannot settle again. The Rust program itself is not verified.",
@@ -1552,7 +1552,7 @@
     "github": {
       "stars": 0,
       "language": "HTML",
-      "pushedAt": "2026-12-23T10:20:10Z",
+      "pushedAt": "2026-12-25T13:27:52Z",
       "indexedAt": "2026-12-24T12:38:00.607Z"
     },
     "lean": {
@@ -1567,12 +1567,12 @@
       "useCase": "Study a one-file payout and fee model for a two-player commit-reveal game, beside the Rust program it was written for."
     },
     "install": {
-      "cli": "git clone https://github.com/deliremzi80/sealed-arena.git && cd sealed-arena && git checkout ff756693139d04aac8f99e37543116f86fb44951 && lake build",
-      "lakeRequire": "[[require]]\nname = \"sealed_arena\"\ngit = \"https://github.com/deliremzi80/sealed-arena\"\nrev = \"ff756693139d04aac8f99e37543116f86fb44951\""
+      "cli": "git clone https://github.com/deliremzi80/sealed-arena.git && cd sealed-arena && git checkout f7c5e9e41dd5539767945fa9de4b369e6a0d5b9b && lake build",
+      "lakeRequire": "[[require]]\nname = \"sealed_arena\"\ngit = \"https://github.com/deliremzi80/sealed-arena\"\nrev = \"f7c5e9e41dd5539767945fa9de4b369e6a0d5b9b\""
     },
     "verification": {
       "status": "indexed-external",
-      "note": "Pinned to ff75669. One file with six theorems about a hand-written settlement model: payout plus fee equals twice the entry, a fee rate above 500 basis points is rejected, and a settled duel cannot settle again. The SHA-256 commitments, signer checks, choice of winner and MagicBlock delegation are not modelled, and the Rust is not proved to match the model. In the Rust program at this commit no instruction moves the entry amounts: settlement records a payout and a fee, and the account that created the duel, which is also player A, supplies the winning side. Lean Directory's check (run 51308280960) counted 19 theorems in 1 module, none on non-standard axioms. Devnet only; no third-party audit."
+      "note": "Pinned to f7c5e9e. One file with eight theorems (including rake_bounded and tie_splits_pot_fairly) about a hand-written settlement model: payout plus fee equals twice the entry, a fee rate above 500 basis points is rejected, and a settled duel cannot settle again. In the Rust program at this commit, CreateDuel requires an independent oracle authority distinct from player_a, CommitMove escrows entry_lamports into the duel PDA, and SettleDuel transfers lamports to the winner (or 50/50 split) and treasury. The Rust program is not proved to match the Lean model. Devnet only; no third-party audit."
     }
   },
   {
